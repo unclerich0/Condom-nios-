@@ -14,3 +14,5 @@ Alterações locais (procure por `touchOnCtl`, `flingDir` e `isUserMove||` no fi
 6. Um clique ou toque simples já não vira a página por dentro da biblioteca. `js/livro.js` trata os toques nas bordas da página, e o resto da página fica livre para ler e tocar nos preços.
 
 7. Desempenho (v12): o ciclo `requestAnimationFrame` só corre enquanto a folha se move; os estilos CSS das páginas e das sombras só se escrevem se mudaram; a sombra exterior (e as sombras «hard») usam um degradê pré-definido e `opacity` (visualmente igual); `touchstart` é passivo quando `mobileScrollSupport` está ligado.
+
+8. Folha para trás em retrato (v14): a geometria é a original da biblioteca (a página anterior entra pela esquerda e cobre a atual, espelho do avançar). Duas correções: `render()` desenha o último fotograma antes de terminar (a folha chega ao sítio exato em vez de parar uns px antes e saltar), e, ao largar um arrasto para trás em retrato, a folha completa só se passou do meio da página (antes completava sempre). Procure por `lastDrawn` e `getDirection()?t.x<=-` no ficheiro.
