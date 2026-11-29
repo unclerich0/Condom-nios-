@@ -488,7 +488,17 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
   .group, .searchfield, .sheet, .banner, .toast { outline: 1px solid var(--label); }
 }
 
-.visit-photo { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .65rem; object-fit: cover; background: var(--fill-2); }
+.visit-photo { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .65rem; object-fit: cover; background: var(--fill-2); cursor: zoom-in; }
 .arrive-preview { width: 100%; min-height: 16rem; aspect-ratio: 3/4; max-height: 22rem; object-fit: cover; border-radius: 1rem; background: #111; display: block; }
 .arrive-preview.video { background: #111; }
 .arrive-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.25rem; }
+
+body.photo-viewer-open { overflow: hidden; }
+.photo-viewer { position: fixed; inset: 0; z-index: 90; touch-action: none; }
+.photo-viewer-back { position: absolute; inset: 0; background: #000; opacity: 0; }
+.photo-viewer-img { position: fixed; display: block; object-fit: cover; background: #111; will-change: left, top, width, height, transform, border-radius; touch-action: none; }
+.photo-viewer-ui { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1.25rem 1rem calc(var(--safe-b) + 1.1rem); pointer-events: none; }
+.photo-viewer-cap { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.55); min-width: 0; }
+.photo-viewer-cap .ttl { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; }
+.photo-viewer-cap .sub { margin-top: .15rem; color: rgba(255,255,255,.78); font-size: .8125rem; }
+.photo-viewer-ui .gbtn { pointer-events: auto; flex: none; color: #fff; }
