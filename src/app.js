@@ -11,6 +11,7 @@ const { HttpError } = require('./validate');
 const visitsRouter = require('./routes/visits');
 const { authRouter, residentsRouter, notificationsRouter, pushRouter, adminRouter } = require('./routes/other');
 const { TZ } = require('./time');
+const { pruneExpiredPhotos } = require('./photos');
 
 async function createApp({ db, secureCookies = process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== '1' }) {
   const app = express();
@@ -18,6 +19,7 @@ async function createApp({ db, secureCookies = process.env.NODE_ENV === 'product
   const push = await setupPush(db);
   const svc = createServices(db, hub, push);
   const ctx = { db, hub, push, svc, secureCookies };
+  pruneExpiredPhotos(db, { audit: svc.audit }).catch((err) => console.error('[fotos]', err.message || err));
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -28,7 +30,7 @@ async function createApp({ db, secureCookies = process.env.NODE_ENV === 'product
     },
     crossOriginEmbedderPolicy: false,
   }));
-  app.use(express.json({ limit: '50kb' }));
+  app.use(express.json({ limit: '400kb' }));
   app.use(cookieParser());
   app.use(authenticate(db));
 

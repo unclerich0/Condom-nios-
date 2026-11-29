@@ -3,6 +3,7 @@ const express = require('express');
 const { requireRole } = require('../auth');
 const { HttpError, str, int, bool, date } = require('../validate');
 const { todayLocal } = require('../time');
+const { savePhoto, getPhoto, pruneExpiredPhotos } = require('../photos');
 
 const PURPOSES = ['visita', 'servico', 'entrega', 'familia', 'outro'];
 const PURPOSE_LABEL = { visita: 'Visita', servico: 'Serviço/Trabalho', entrega: 'Entrega', familia: 'Família', outro: 'Outro' };
@@ -124,10 +125,25 @@ module.exports = function visitsRouter({ db, svc }) {
     res.json(visit);
   });
 
+  r.get('/:id/photo', requireRole('morador', 'seguranca', 'admin'), async (req, res) => {
+    const v = await loadOr404(req.params.id);
+    if (req.user.role === 'morador' && v.resident_id !== req.user.id) throw new HttpError(403, 'Esta foto não é sua.');
+    const photo = await getPhoto(db, v.id);
+    if (!photo) throw new HttpError(404, 'Esta visita não tem foto.');
+    res.set('Cache-Control', 'private, max-age=300');
+    res.type(photo.mime);
+    res.send(photo.bytes);
+  });
+
   r.post('/:id/arrive', staff, async (req, res) => {
     const v = await loadOr404(req.params.id);
     if (v.status !== 'pendente') throw new HttpError(409, v.status === 'aguardando' ? 'Aguarde a aprovação do morador.' : 'Esta visita não está pendente.');
     await db.run("UPDATE visits SET status = 'chegou', arrived_at = ?, arrived_by = ? WHERE id = ?", svc.nowIso(), req.user.id, v.id);
+    if (req.body && req.body.photo) {
+      await savePhoto(db, v.id, req.body.photo);
+      await svc.audit(req.user.id, 'visit.photo', 'visit', v.id);
+    }
+    await pruneExpiredPhotos(db, { audit: svc.audit });
     const visit = await svc.getVisit(v.id);
     const extra = visit.accompanied ? ` com ${visit.companions_count} acompanhante${visit.companions_count > 1 ? 's' : ''}` : '';
     await svc.notify(visit.resident_id, { type: 'arrival', title: `${visit.visitor_name} chegou`, body: `Entrada registada na portaria${extra}.`, visitId: visit.id });

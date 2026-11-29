@@ -130,6 +130,8 @@ try {
   // 3) Chegada → morador notificado ao vivo ----------------------------------
   await step('segurança carrega em "Chegada" e o morador é notificado no momento', async () => {
     await sec.locator(`#pending .visit:has-text("${visitor}") [data-arrive]`).click();
+    await sec.waitForSelector('[data-arrive-skip]');
+    await sec.click('[data-arrive-skip]');
     await res.waitForSelector(`.banner:has-text("${visitor} chegou")`, { timeout: 4000 });
     assert.equal((await tab(res, 'avisos').locator('.tbadge').textContent()).trim(), '1');
     await res.waitForSelector(`#visits .visit:has-text("${visitor}") .status.chegou`);
@@ -185,6 +187,8 @@ try {
     await sec.click('.sheet button[type=submit]');
     await sec.waitForSelector('.sheet [data-arrive]');
     await sec.click('.sheet [data-arrive]');
+    await sec.waitForSelector('[data-arrive-skip]');
+    await sec.click('[data-arrive-skip]');
     await res.waitForSelector('.banner:has-text("Estafeta Kubinga chegou")', { timeout: 4000 });
     await sec.waitForSelector('.sheet-root', { state: 'detached' });
   });
@@ -202,6 +206,23 @@ try {
     await sec.waitForSelector(`#hist .cell:has-text("${visitor}")`);
     await sec.fill('#hist-form input[name=q]', 'Estafeta');
     await sec.waitForFunction(() => document.querySelectorAll('#hist .cell').length === 1 && document.querySelector('#hist').textContent.includes('Estafeta'));
+  });
+
+  await step('histórico do morador: quem entrou e quando', async () => {
+    await goTab(res, 'visitas');
+    await res.click('#filter [data-value=history]');
+    await res.waitForSelector('#hist-tools:not([hidden])');
+    assert.match(await res.textContent('#hist-caption'), /Quem entrou e quando/);
+    await res.waitForSelector(`#visits .visit:has-text("${visitor}")`);
+    assert.match(await res.locator(`#visits .visit:has-text("${visitor}")`).textContent(), /Entrou às|Registada/);
+  });
+
+  await step('conta do morador tem canal SMS/WhatsApp', async () => {
+    await res.click('#btn-account');
+    await res.waitForSelector('#ac-channel');
+    assert.match(await res.textContent('.sheet-root, .sheet'), /WhatsApp/);
+    await res.click('#ac-channel [data-value=sms]');
+    await res.waitForSelector('.toast:has-text("SMS")');
   });
 
   // 7) Admin -------------------------------------------------------------------
@@ -288,6 +309,33 @@ try {
     await dark.screenshot({ path: `${SHOTS}/09-seguranca-escuro.png` });
     await dark.context().close();
   });
+  await step('capturas iPhone: histórico, canal SMS e foto de chegada', async () => {
+    const OUT = '/workspace/condo-shots/v-historico-sms-foto';
+    fs.mkdirSync(OUT, { recursive: true });
+    const iphone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+
+    const mor = await newPage(iphone);
+    await login(mor, 'ana.silva', 'morador123', '/morador');
+    await mor.click('#filter [data-value=history]');
+    await mor.waitForSelector('#hist-tools:not([hidden])');
+    await mor.waitForSelector('#visits .visit, #visits .empty, #visits .state', { timeout: 4000 });
+    await settle(mor, 500);
+    await mor.screenshot({ path: `${OUT}/01-historico-iphone.png` });
+    await mor.click('#btn-account');
+    await mor.waitForSelector('#ac-channel');
+    await settle(mor, 500);
+    await mor.screenshot({ path: `${OUT}/02-conta-sms-iphone.png` });
+    await mor.context().close();
+
+    const por = await newPage(iphone);
+    await login(por, 'seguranca', 'seguranca123', '/seguranca');
+    await por.locator('#pending .visit [data-arrive]').first().click();
+    await por.waitForSelector('[data-arrive-confirm]');
+    await settle(por, 500);
+    await por.screenshot({ path: `${OUT}/03-foto-checkin-iphone.png` });
+    await por.context().close();
+  });
+
   await step('reduzir movimento: navegação continua a funcionar sem molas', async () => {
     const rm = await newPage({ ...phone, reducedMotion: 'reduce' });
     await login(rm, 'ana.silva', 'morador123', '/morador');

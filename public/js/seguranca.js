@@ -2,6 +2,7 @@ import { $, $$, h, esc, icon, toast, banner, openSheet, reconcile, hydrateIcons,
   fmtTime, fmtDay, relTime, todayLocal, emptyState, initials, plural, STATUS, PURPOSE, setFieldError } from './ui.js';
 import { get, post, requireSession, connectLive, registerSW, systemNotify, notificationsSupported } from './api.js';
 import { historyPanel } from './history.js';
+import { photoThumb, compressJpeg, blobToDataUrl } from './photo.js';
 import { mountShell } from './shell.js';
 
 registerSW();
@@ -48,7 +49,7 @@ function pendingCard(v) {
   const waiting = v.status === 'aguardando';
   const sub = [PURPOSE[v.purpose], v.accompanied ? `${plural(v.companions_count, 'acompanhante', 'acompanhantes')}${v.companions_names ? ` (${v.companions_names})` : ''}` : 'sozinho'].join(' · ');
   const el = h(`<article class="group visit${state.fresh.has(v.id) ? ' is-new' : ''}" aria-label="Visita de ${esc(v.visitor_name)}">
-    <div class="cell"><div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">${esc(sub)}</div></div><div class="trail mono" aria-label="Código de acesso">${v.access_code}</div></div>
+    <div class="cell">${photoThumb(v)}<div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">${esc(sub)}</div></div><div class="trail mono" aria-label="Código de acesso">${v.access_code}</div></div>
     <div class="cell"><div class="main"><div class="ttl truncate">${esc(v.resident_name)}</div><div class="sub">${unitText(v)} · <span class="status ${v.status}">${STATUS[v.status]}</span> · ${relTime(v.created_at)}</div></div>
       <a class="btn btn-gray" style="min-width:2.75rem;padding:0" href="tel:${esc((v.resident_phone || '').replace(/\s/g, ''))}" aria-label="Ligar a ${esc(v.resident_name)}">${icon.phone}</a></div>
     ${v.details ? `<div class="cell note"><div class="main sub">${esc(v.details)}</div></div>` : ''}
@@ -61,7 +62,7 @@ function pendingCard(v) {
 }
 function insideCard(v) {
   return h(`<article class="group visit">
-    <div class="cell"><div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">Entrou às <span class="num">${fmtTime(v.arrived_at)}</span> · ${relTime(v.arrived_at)}</div></div><div class="trail mono">${v.access_code}</div></div>
+    <div class="cell">${photoThumb(v)}<div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">Entrou às <span class="num">${fmtTime(v.arrived_at)}</span> · ${relTime(v.arrived_at)}</div></div><div class="trail mono">${v.access_code}</div></div>
     <div class="cell"><div class="main"><div class="ttl truncate">${esc(v.resident_name)}</div><div class="sub">${unitText(v)}${v.accompanied ? ` · ${plural(v.companions_count, 'acompanhante', 'acompanhantes')}` : ''}${v.visit_date !== todayLocal() ? ` · desde ${fmtDay(v.visit_date)}` : ''}</div></div></div>
     <div class="cell action"><button class="btn btn-tinted btn-block" data-leave="${v.id}">Registar saída</button></div>
   </article>`);
@@ -127,10 +128,100 @@ async function act(btn, url, okMsg, { confirm = false } = {}) {
     busy(btn, false); toast(err.message, { error: true }); loadLists();
   }
 }
+
+function arriveSheet(visit, origin) {
+  let photoData = null;
+  let stream = null;
+  const c = h(`<div>
+    <p class="sub" style="margin:0 0 1rem">Tire uma foto do visitante na portaria. A imagem fica no histórico, com acesso só do morador, da segurança e da administração, e é apagada ao fim de 90 dias.</p>
+    <video class="arrive-preview video" id="arrive-video" autoplay muted playsinline hidden></video>
+    <img class="arrive-preview" id="arrive-img" alt="Pré-visualização" hidden>
+    <input type="file" id="arrive-file" accept="image/*" capture="environment" hidden>
+    <div class="arrive-actions">
+      <button type="button" class="btn btn-lg btn-block" id="arrive-shot">Tirar foto</button>
+      <button type="button" class="btn btn-tinted btn-block" id="arrive-pick">Escolher da galeria</button>
+      <button type="button" class="btn btn-lg btn-green btn-block" data-arrive-confirm>Registar chegada</button>
+      <button type="button" class="btn btn-tinted btn-block" data-arrive-skip>Continuar sem foto</button>
+    </div>
+  </div>`);
+  const video = $('#arrive-video', c);
+  const img = $('#arrive-img', c);
+  const file = $('#arrive-file', c);
+  function stopCam() {
+    if (!stream) return;
+    stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.srcObject = null;
+    video.hidden = true;
+  }
+  const sheet = openSheet({ title: `Chegada · ${visit.visitor_name}`, content: c, origin, onClose: stopCam });
+
+  async function useBlob(blob) {
+    const compact = await compressJpeg(blob);
+    photoData = await blobToDataUrl(compact);
+    img.src = photoData;
+    img.hidden = false;
+    stopCam();
+  }
+  async function openCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) { file.click(); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      video.srcObject = stream;
+      video.hidden = false;
+      img.hidden = true;
+      $('#arrive-shot', c).textContent = 'Capturar';
+    } catch {
+      file.click();
+    }
+  }
+  $('#arrive-shot', c).addEventListener('click', async () => {
+    if (stream && !video.hidden) {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 800;
+      canvas.height = video.videoHeight || 600;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+      await useBlob(blob);
+      $('#arrive-shot', c).textContent = 'Tirar outra';
+      return;
+    }
+    await openCamera();
+  });
+  $('#arrive-pick', c).addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (f) await useBlob(f);
+  });
+
+  async function submit(withPhoto) {
+    const btn = withPhoto ? $('[data-arrive-confirm]', c) : $('[data-arrive-skip]', c);
+    busy(btn, true, 'A registar…');
+    try {
+      const body = withPhoto && photoData ? { photo: photoData } : {};
+      const v = await post(`/api/visits/${visit.id}/arrive`, body);
+      haptic(15);
+      toast(`Chegada registada · ${v.resident_name.split(' ')[0]} foi avisado(a)`);
+      sheet.close();
+      codeSheet?.close();
+      await confirmChegada(origin);
+      upsert(v); render(); loadStats();
+    } catch (err) {
+      busy(btn, false);
+      toast(err.message, { error: true });
+    }
+  }
+  $('[data-arrive-confirm]', c).addEventListener('click', () => submit(true));
+  $('[data-arrive-skip]', c).addEventListener('click', () => submit(false));
+}
+
 let codeSheet = null;
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-arrive]'); const l = e.target.closest('[data-leave]'); const c = e.target.closest('[data-cancel]'); const r = e.target.closest('[data-resident]');
-  if (a) act(a, `/api/visits/${a.dataset.arrive}/arrive`, (v) => `Chegada registada · ${v.resident_name.split(' ')[0]} foi avisado(a)`, { confirm: true }).then(() => codeSheet?.close());
+  if (a) {
+    const visit = state.pending.get(Number(a.dataset.arrive));
+    arriveSheet(visit || { id: Number(a.dataset.arrive), visitor_name: 'visitante' }, a);
+  }
   if (l) act(l, `/api/visits/${l.dataset.leave}/leave`, (v) => `Saída de ${v.visitor_name} registada`).then(() => codeSheet?.close());
   if (c) act(c, `/api/visits/${c.dataset.cancel}/cancel`, () => 'Pedido cancelado');
   if (r) residentSheet(residents.get(Number(r.dataset.resident)), r);
