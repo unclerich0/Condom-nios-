@@ -1,8 +1,8 @@
 // shell.js — estrutura nativa: barra de navegação com título grande que colapsa,
 // separadores de vidro flutuantes (iPhone) / barra lateral opaca com cabeçalho de vidro (iPad),
 // folha da conta. As páginas só declaram separadores e ecrãs.
-import { $, $$, h, esc, icon, Spring, hydrateIcons, installPressFeedback, installGlass, openSheet, toast, busy, setFieldError, haptic, initials, ROLE, makeSlider, expandSearch, reducedMotion } from './ui.js';
-import { post, logout, enableNotifications, notificationsSupported, notificationsGranted } from './api.js';
+import { $, $$, h, esc, icon, Spring, hydrateIcons, installPressFeedback, installGlass, openSheet, toast, busy, setFieldError, haptic, initials, ROLE, makeSlider, expandSearch, reducedMotion, segmented } from './ui.js';
+import { post, patch, logout, enableNotifications, notificationsSupported, notificationsGranted } from './api.js';
 
 export function mountShell({ me, tabs, actions = [], defaultTab, unitLine = '', onChange }) {
   installPressFeedback();
@@ -117,6 +117,15 @@ export function accountSheet(me, origin) {
   const other = me.role === 'admin' ? [['/seguranca', 'Abrir painel da portaria'], ['/admin', 'Administração']] : [];
   const content = h(`<div>
     <div class="group"><div class="cell"><div class="avatar">${esc(initials(me.name))}</div><div class="main"><div class="ttl strong">${esc(me.name)}</div><div class="sub">${esc(unit)}${me.phone ? ` · ${esc(me.phone)}` : ''}</div></div></div></div>
+    ${me.role === 'morador' ? `<div class="section-title">Quando a visita chegar</div>
+    <div class="group">
+      <div class="cell"><div class="main"><div class="ttl">Aviso por SMS ou WhatsApp</div><div class="sub">${me.phone ? `Além do aviso no ecrã, no ${esc(me.phone)}.` : 'Além do aviso no ecrã. Peça à administração para actualizar o telemóvel.'}</div></div></div>
+      <div class="cell"><div class="segmented wide" id="ac-channel">
+        <button type="button" data-value="off"${(me.notify_channel || 'off') === 'off' ? ' aria-selected="true"' : ''}>Desligado</button>
+        <button type="button" data-value="sms"${me.notify_channel === 'sms' ? ' aria-selected="true"' : ''}>SMS</button>
+        <button type="button" data-value="whatsapp"${me.notify_channel === 'whatsapp' ? ' aria-selected="true"' : ''}>WhatsApp</button>
+      </div></div>
+    </div>` : ''}
     <div class="section-title">Preferências</div>
     <div class="group">
       <button class="cell tap" id="ac-notif"><span class="main ttl">Notificações do dispositivo</span><span class="trail" id="ac-notif-state"></span></button>
@@ -132,6 +141,19 @@ export function accountSheet(me, origin) {
   $('#ac-notif', content).addEventListener('click', async () => { if (notificationsSupported() && !notificationsGranted()) { await enableNotifications(); refresh(); } });
   $('#ac-out', content).addEventListener('click', logout);
   $('#ac-pass', content).addEventListener('click', () => { sheet.close(); setTimeout(() => passwordSheet(origin), 280); });
+  const ch = $('#ac-channel', content);
+  if (ch) {
+    const seg = segmented(ch, async (v) => {
+      try {
+        const fresh = await patch('/api/auth/preferences', { notify_channel: v });
+        Object.assign(me, fresh);
+        toast(v === 'off' ? 'Aviso por mensagem desligado' : v === 'sms' ? 'Vai receber um SMS quando a visita chegar' : 'Vai receber um WhatsApp quando a visita chegar');
+      } catch (err) {
+        seg.select(me.notify_channel || 'off');
+        toast(err.message, { error: true });
+      }
+    });
+  }
 }
 
 function passwordSheet(origin) {

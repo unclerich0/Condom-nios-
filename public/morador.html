@@ -28,6 +28,13 @@
     </div>
     <div id="approvals" class="stack" aria-label="Pedidos de entrada" style="margin-bottom:1rem"></div>
     <div class="seg-row"><div class="segmented wide" id="filter"><button data-value="upcoming" aria-selected="true">Ativas</button><button data-value="history">Histórico</button></div></div>
+    <div id="hist-tools" hidden>
+      <p class="summary" id="hist-caption">Quem entrou e quando</p>
+      <div class="group" style="margin-bottom:1rem">
+        <label class="cell"><span class="main ttl">De</span><input class="inline-input" type="date" id="hist-from" style="flex:none" aria-label="Desde"></label>
+        <label class="cell"><span class="main ttl">Até</span><input class="inline-input" type="date" id="hist-to" style="flex:none" aria-label="Até"></label>
+      </div>
+    </div>
     <div id="visits" class="stack"></div>
   </section>
 

@@ -1,5 +1,6 @@
 import { $, $$, h, esc, icon, toast, banner, segmented, reconcile, hydrateIcons, setFieldError, busy, haptic, enter,
   fmtTime, fmtDay, fmtDateTime, relTime, todayLocal, emptyState, plural, STATUS, PURPOSE } from './ui.js';
+import { photoThumb } from './photo.js';
 import { get, post, requireSession, connectLive, registerSW, enableNotifications, notificationsSupported, systemNotify } from './api.js';
 import { mountShell } from './shell.js';
 
@@ -22,18 +23,39 @@ const state = { visits: new Map(), filter: 'upcoming', notifs: [], unread: 0, un
 const ACTIVE = ['pendente', 'aguardando', 'chegou'];
 ready = true;
 
-async function loadVisits() { const rows = await get('/api/visits?limit=300'); state.visits = new Map(rows.map((v) => [v.id, v])); render(); }
+async function loadVisits() {
+  const p = new URLSearchParams({ limit: '300' });
+  if (state.filter === 'history') {
+    if (state.from) p.set('from', state.from);
+    if (state.to) p.set('to', state.to);
+  }
+  const rows = await get(`/api/visits?${p}`);
+  state.visits = new Map(rows.map((v) => [v.id, v]));
+  render();
+}
 async function loadNotifs() { const { items, unread } = await get('/api/notifications'); state.notifs = items; state.unread = unread; renderBadge(); if (shell.tab === 'avisos') openNotifs(); }
 
 // --------------------------------------------------------------- render ----
+function registeredBy(v) {
+  if (v.origin === 'portaria') return v.created_by_name ? `Registada na portaria por ${v.created_by_name}` : 'Registada na portaria';
+  return v.created_by_name ? `Registada por ${v.created_by_name}` : 'Registada por si';
+}
+function entryWhen(v) {
+  if (v.arrived_at && v.left_at) return `Entrou às ${fmtTime(v.arrived_at)} · Saiu às ${fmtTime(v.left_at)}`;
+  if (v.arrived_at) return `Entrou às ${fmtTime(v.arrived_at)}`;
+  return '';
+}
 function visitCard(v) {
-  const sub = [fmtDay(v.visit_date), PURPOSE[v.purpose],
-    v.accompanied ? `${plural(v.companions_count, 'acompanhante', 'acompanhantes')}${v.companions_names ? ` (${v.companions_names})` : ''}` : null,
-    v.origin === 'portaria' ? 'registada na portaria' : null].filter(Boolean).join(' · ');
-  const when = v.left_at ? `Saiu às ${fmtTime(v.left_at)}` : v.arrived_at ? `Chegou às ${fmtTime(v.arrived_at)}` : '';
-  const showCode = ['pendente', 'chegou'].includes(v.status);
+  const hist = state.filter === 'history';
+  const sub = hist
+    ? [entryWhen(v) || 'Ainda não entrou', registeredBy(v)].filter(Boolean).join(' · ')
+    : [fmtDay(v.visit_date), PURPOSE[v.purpose],
+      v.accompanied ? `${plural(v.companions_count, 'acompanhante', 'acompanhantes')}${v.companions_names ? ` (${v.companions_names})` : ''}` : null,
+      v.origin === 'portaria' ? 'registada na portaria' : null].filter(Boolean).join(' · ');
+  const when = hist ? fmtDay(v.visit_date) : (v.left_at ? `Saiu às ${fmtTime(v.left_at)}` : v.arrived_at ? `Chegou às ${fmtTime(v.arrived_at)}` : '');
+  const showCode = !hist && ['pendente', 'chegou'].includes(v.status);
   return h(`<article class="group visit" aria-label="Visita de ${esc(v.visitor_name)}">
-    <div class="cell"><div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">${esc(sub)}</div></div>${showCode ? `<div class="trail mono" aria-label="Código de acesso">${v.access_code}</div>` : ''}</div>
+    <div class="cell">${photoThumb(v)}<div class="main"><div class="ttl strong truncate">${esc(v.visitor_name)}</div><div class="sub">${esc(sub)}</div></div>${showCode ? `<div class="trail mono" aria-label="Código de acesso">${v.access_code}</div>` : ''}</div>
     <div class="cell"><div class="main status ${v.status}">${STATUS[v.status]}</div>${when ? `<div class="trail sub num">${when}</div>` : ''}</div>
     ${v.details ? `<div class="cell note"><div class="main sub">${esc(v.details)}</div></div>` : ''}
     ${['pendente', 'aguardando'].includes(v.status) && v.origin === 'morador' ? `<div class="cell action"><button class="btn btn-tinted red btn-block btn-sm" data-cancel="${v.id}">Cancelar visita</button></div>` : ''}
@@ -55,15 +77,29 @@ function render() {
   const list = state.filter === 'upcoming'
     ? all.filter((v) => ACTIVE.includes(v.status) && v.status !== 'aguardando' && (v.visit_date >= today || v.status === 'chegou'))
         .sort((a, b) => (a.status === 'chegou' ? -1 : 0) - (b.status === 'chegou' ? -1 : 0) || a.visit_date.localeCompare(b.visit_date) || b.id - a.id)
-    : all.filter((v) => !ACTIVE.includes(v.status) || (v.visit_date < today && v.status !== 'chegou')).sort((a, b) => b.visit_date.localeCompare(a.visit_date) || b.id - a.id);
+    : all.filter((v) => !ACTIVE.includes(v.status) || (v.visit_date < today && v.status !== 'chegou')).sort((a, b) => (b.arrived_at || b.created_at || '').localeCompare(a.arrived_at || a.created_at || '') || b.visit_date.localeCompare(a.visit_date) || b.id - a.id);
   reconcile($('#visits'), list, {
-    key: (v) => v.id, sig: (v) => `${v.status}|${v.arrived_at}|${v.left_at}`, render: visitCard,
+    key: (v) => v.id, sig: (v) => `${v.status}|${v.arrived_at}|${v.left_at}|${v.has_photo}|${state.filter}`, render: visitCard,
     empty: state.filter === 'upcoming' ? emptyState('calendar', 'Sem visitas ativas', 'Toque em + para avisar a portaria.') : emptyState('tray', 'Sem histórico', 'As visitas concluídas ou canceladas aparecem aqui.'),
   });
 }
 function renderBadge() { shell.setBadge('avisos', state.unread); }
 
-const filterSeg = segmented($('#filter'), (v) => { state.filter = v; render(); });
+const histFrom = $('#hist-from');
+const histTo = $('#hist-to');
+const daysAgo = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Luanda' }).format(new Date(Date.now() - n * 86400000));
+state.from = daysAgo(30);
+state.to = todayLocal();
+histFrom.value = state.from;
+histTo.value = state.to;
+function syncHistTools() {
+  $('#hist-tools').hidden = state.filter !== 'history';
+  loadVisits();
+}
+const filterSeg = segmented($('#filter'), (v) => { state.filter = v; syncHistTools(); });
+histFrom.addEventListener('change', () => { state.from = histFrom.value; if (state.filter === 'history') loadVisits(); });
+histTo.addEventListener('change', () => { state.to = histTo.value; if (state.filter === 'history') loadVisits(); });
+
 
 // ----------------------------------------------------------- formulário ----
 const form = $('#visit-form');

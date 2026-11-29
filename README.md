@@ -179,7 +179,20 @@ Se descarregou o ZIP (sem a pasta `.git`): `git init && git add . && git commit 
 
 ---
 
+## Avisos SMS / WhatsApp e fotos
+
+Quando uma visita chega à portaria (ou um visitante sem aviso precisa de autorização), o morador continua a ser avisado no ecrã e por Web Push. Opcionalmente, em **Conta**, o morador escolhe receber também um **SMS** ou **WhatsApp** no telemóvel da conta (número angolano, normalizado para +244).
+
+O envio é plugável e fica **desligado** se as variáveis de ambiente não estiverem definidas — nesse caso só há um registo no log, nunca um envio fingido:
+
+- Twilio SMS: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`
+- Twilio WhatsApp: as mesmas, mais `TWILIO_WHATSAPP_FROM`
+- Meta WhatsApp Cloud API (alternativa): `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`
+
+Na chegada, a segurança pode tirar uma **foto** do visitante (câmara ou ficheiro, comprimida no telemóvel para cerca de 800 px em JPEG). A foto fica guardada na base de dados, aparece no painel da portaria, no histórico do morador e na administração, e só é visível para o morador dessa visita, a segurança e o administrador. As fotos são apagadas automaticamente ao fim de 90 dias (`PHOTO_RETENTION_DAYS` ou a definição `photo_retention_days`); cada captura e cada limpeza entra no registo de auditoria.
+
 ## 🗂️ Estrutura
+
 
 ```
 condominio-visitas/
@@ -192,6 +205,9 @@ condominio-visitas/
 │   ├── events.js          # hub de tempo real (Server-Sent Events)
 │   ├── push.js            # Web Push (VAPID)
 │   ├── services.js        # notificações, auditoria, códigos de acesso
+│   ├── phone.js           # normalização de telemóveis +244
+│   ├── channel-notify.js  # SMS / WhatsApp (Twilio ou Meta), só com chaves
+│   ├── photos.js          # foto de check-in, retenção e acesso
 │   ├── time.js            # fuso horário Africa/Luanda
 │   ├── validate.js        # validação de entradas
 │   └── routes/            # visits.js (visitas) e other.js (auth, moradores, avisos, push, admin)
@@ -201,7 +217,7 @@ condominio-visitas/
 │   ├── css/app.css        # design system (Liquid Glass, listas agrupadas)
 │   ├── js/                # ui.js (molas, vidro, folhas, avisos), shell.js (navegação), api.js, páginas
 │   ├── sw.js · manifest.webmanifest · icons/
-├── tests/api.test.js      # testes da API
+├── tests/                 # testes da API (inclui histórico, SMS e foto)
 ├── e2e/e2e.mjs            # teste ponta-a-ponta com Playwright
 ├── docs/screenshots/      # capturas de ecrã
 ├── Dockerfile · docker-compose.yml · .env.example · LICENSE

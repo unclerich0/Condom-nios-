@@ -5,6 +5,7 @@ const { requireRole, issue, checkPassword, hashPassword, publicUser, COOKIE } = 
 const { HttpError, str, bool } = require('../validate');
 const { nowIso } = require('../time');
 const { isUniqueViolation } = require('../db');
+const { normalizeAoPhone } = require('../phone');
 
 function authRouter({ db, svc, secureCookies }) {
   const r = express.Router();
@@ -32,6 +33,22 @@ function authRouter({ db, svc, secureCookies }) {
     await db.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), u.id);
     await svc.audit(u.id, 'auth.password', 'user', u.id);
     res.json({ ok: true });
+  });
+  r.patch('/preferences', requireRole(), async (req, res) => {
+    const channel = str(req.body?.notify_channel, { field: 'Canal de aviso', max: 20 });
+    if (!['off', 'sms', 'whatsapp'].includes(channel)) {
+      throw new HttpError(400, 'Escolha SMS, WhatsApp ou desligar o aviso.');
+    }
+    if (channel !== 'off') {
+      const u = await db.get('SELECT phone FROM users WHERE id = ?', req.user.id);
+      if (!normalizeAoPhone(u && u.phone)) {
+        throw new HttpError(400, 'É preciso um telemóvel angolano válido na conta para receber SMS ou WhatsApp. Fale com a administração.');
+      }
+    }
+    await db.run('UPDATE users SET notify_channel = ? WHERE id = ?', channel, req.user.id);
+    await svc.audit(req.user.id, 'auth.preferences', 'user', req.user.id, { notify_channel: channel });
+    const fresh = publicUser(await db.get('SELECT * FROM users WHERE id = ?', req.user.id));
+    res.json(fresh);
   });
   return r;
 }
