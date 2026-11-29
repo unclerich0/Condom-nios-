@@ -137,6 +137,14 @@
       </div>
     </section>
 
+
+    <aside class="follow" aria-labelledby="follow-t">
+      <div class="wrap follow__in">
+        <span class="follow__mark" aria-hidden="true"><svg class="ic ic--brand" aria-hidden="true"><use href="#i-ig"/></svg></span>
+        <p class="follow__text"><strong id="follow-t">Siga o Chef Burger</strong><span>@chefburgerao no Instagram</span></p>
+        <span class="follow__actions"><a class="btn btn--ink follow__btn" href="https://www.instagram.com/chefburgerao/" target="_blank" rel="noopener" data-follow="instagram" data-app="instagram://user?username=chefburgerao" data-intent="intent://instagram.com/_u/chefburgerao/#Intent;package=com.instagram.android;scheme=https;S.browser_fallback_url=https%3A%2F%2Fwww.instagram.com%2Fchefburgerao%2F;end">Seguir<svg class="ic ic--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></span>
+      </div>
+    </aside>
     <section class="visit" id="onde" aria-labelledby="onde-t">
       <div class="wrap visit__grid">
         <h2 class="visit__title" id="onde-t"><span class="visit__big" aria-hidden="true">W17</span><span class="visit__line">Quarteirão W17, Centralidade do Kilamba, Luanda</span></h2>
@@ -365,6 +373,12 @@
     </button>
   </nav>
 
+  <aside class="follow-toast glass" data-follow-toast data-delay="7000" data-autohide="14000" data-key="chefburger-seguir-v1" role="region" aria-label="Seguir o Chef Burger" hidden>
+    <span class="follow__mark" aria-hidden="true"><svg class="ic ic--brand" aria-hidden="true"><use href="#i-ig"/></svg></span>
+    <p class="follow__text"><strong>Siga-nos</strong><span>@chefburgerao</span></p>
+    <a class="btn btn--ink follow-toast__go" href="https://www.instagram.com/chefburgerao/" target="_blank" rel="noopener" data-follow="instagram" data-app="instagram://user?username=chefburgerao" data-intent="intent://instagram.com/_u/chefburgerao/#Intent;package=com.instagram.android;scheme=https;S.browser_fallback_url=https%3A%2F%2Fwww.instagram.com%2Fchefburgerao%2F;end">Seguir</a>
+    <button type="button" class="follow-toast__x" data-follow-close aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </aside>
   <div class="sheet" data-sheet hidden>
     <div class="sheet__scrim" data-scrim data-close></div>
     <div class="sheet__panel" data-panel role="dialog" aria-modal="true" aria-labelledby="pedido-t" tabindex="-1">
@@ -427,5 +441,6 @@
   <p class="sr" data-live aria-live="polite"></p>
   <noscript><p class="noscript">Para montar o pedido neste site é preciso JavaScript. Pode escrever na mesma para o WhatsApp +244 925 918 468.</p></noscript>
   <script src="js/site.js" defer></script>
+  <script src="js/seguir.js" defer></script>
 </body>
 </html>

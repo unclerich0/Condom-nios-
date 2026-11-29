@@ -840,3 +840,39 @@ html[data-enter="back"] main { animation: leaf-in-back 460ms var(--ease-out) bot
   .ok-mark { animation: none; }
   .confetti { display: none; }
 }
+
+/* ---------- Seguir (v15): faixa no início, botão na ementa, convite único ---------- */
+.follow { border-block: 1px solid var(--line); background: var(--bg); }
+.follow__in { display: flex; align-items: center; gap: 14px; padding-block: 16px; }
+.follow__mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--bg); }
+.follow__mark .ic { width: 20px; height: 20px; }
+.follow__text { display: flex; flex-direction: column; gap: 3px; margin: 0; min-width: 0; flex: 1 1 auto; }
+.follow__text strong { white-space: nowrap; font-size: 1.0625rem; font-weight: 750; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.1; }
+.follow__text span { font-size: 0.875rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.follow__actions { flex: none; display: flex; gap: 8px; }
+.follow__btn { --btn-h: 46px; padding: 0 20px; font-size: 0.9375rem; transition: transform 320ms var(--spring-bounce), background-color 200ms ease, box-shadow 200ms ease; }
+.follow__btn:active, .follow__glass:active { transform: scale(0.94); transition-duration: 100ms; }
+.book-review { flex-wrap: wrap; gap: 10px; }
+.follow__glass { gap: 9px; }
+.follow__glass .ic { width: 18px; height: 18px; }
+
+.follow-toast {
+  position: fixed; z-index: 70; left: 12px; right: 12px; bottom: calc(var(--dock-space) + 6px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: 26px;
+  background: rgba(244, 239, 230, 0.88); opacity: 0; transform: translateY(28px) scale(0.97); pointer-events: none;
+  transition: opacity 220ms ease, transform 360ms var(--ease-out);
+}
+.follow-toast[hidden] { display: none; }
+.follow-toast.is-in { opacity: 1; transform: none; pointer-events: auto; transition: opacity 260ms ease, transform 640ms var(--spring-bounce); }
+.follow-toast .follow__mark { width: 40px; height: 40px; }
+.follow-toast .follow__text strong { font-size: 1.0625rem; }
+.follow-toast__go { --btn-h: 42px; padding: 0 18px; font-size: 0.9375rem; transition: transform 320ms var(--spring-bounce), background-color 200ms ease; }
+.follow-toast__go:active { transform: scale(0.94); }
+.follow-toast__x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -2px -2px -2px 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); transition: transform 140ms var(--ease-out), background-color 200ms ease; }
+.follow-toast__x:active { transform: scale(0.9); background: rgba(20, 21, 24, 0.07); }
+.follow-toast__x .ic { width: 18px; height: 18px; }
+@media (min-width: 640px) { .follow-toast { left: 24px; right: auto; bottom: 24px; width: 380px; } }
+@media (min-width: 960px) { .follow__in { padding-block: 20px; } .follow__text strong { font-size: 1.1875rem; } }
+@media (hover: hover) and (pointer: fine) { .follow__btn:hover, .follow__glass:hover { transform: translateY(-1px); } .follow__btn:hover .ic--arrow { transform: translateX(3px); } .follow-toast__x:hover { background: rgba(20, 21, 24, 0.07); } }
+@media (max-width: 380px) { .follow__text span { font-size: 0.8125rem; } .follow__btn { padding: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { .follow-toast, .follow-toast.is-in { transform: none; transition: opacity 150ms ease; } }
