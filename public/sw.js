@@ -1,6 +1,6 @@
 // Service worker: shell offline + Web Push + clique na notificação
-const CACHE = 'portaria-v3';
-const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css', '/js/ui.js', '/js/api.js', '/js/shell.js', '/js/history.js', '/js/photo.js', '/js/login.js', '/js/morador.js', '/js/seguranca.js', '/js/admin.js', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'portaria-v5';
+const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css?v=5', '/js/ui.js?v=5', '/js/api.js?v=5', '/js/shell.js?v=5', '/js/history.js?v=5', '/js/photo.js?v=5', '/js/login.js?v=5', '/js/morador.js?v=5', '/js/seguranca.js?v=5', '/js/admin.js?v=5', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -8,9 +8,13 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  // network-first: dados sempre frescos, shell disponível offline
-  e.respondWith(fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
-    .catch(() => caches.match(e.request).then((r) => r || caches.match('/'))));
+  const isAsset = /\.(js|css)$/.test(url.pathname) || url.pathname.endsWith('/sw.js');
+  // js/css: network-first e a ignorar a cache HTTP (max-age da CDN/Safari).
+  const req = isAsset ? new Request(e.request, { cache: 'reload' }) : e.request;
+  e.respondWith(fetch(req).then((res) => {
+    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+    return res;
+  }).catch(() => caches.match(e.request).then((r) => r || caches.match(e.request, { ignoreSearch: true }) || caches.match('/'))));
 });
 
 self.addEventListener('push', (e) => {

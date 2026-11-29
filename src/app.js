@@ -63,7 +63,9 @@ async function createApp({ db, secureCookies = process.env.NODE_ENV === 'product
   app.get('/seguranca', page('seguranca.html'));
   app.get('/admin', page('admin.html'));
   app.use(express.static(pub, { extensions: ['html'], maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
-    setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache'); } }));
+    setHeaders: (res, p) => {
+      if (/\.(js|css|html)$/.test(p) || p.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+    } }));
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {

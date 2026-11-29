@@ -129,6 +129,15 @@ async function act(btn, url, okMsg, { confirm = false } = {}) {
   }
 }
 
+function preferNativeCamera() {
+  const ua = navigator.userAgent || '';
+  if (/iP(hone|ad|od)/.test(ua)) return true;
+  if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
+  if (/Android|webOS|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua) && (navigator.maxTouchPoints > 0 || 'ontouchend' in document)) return true;
+  try { if (window.matchMedia('(pointer: coarse) and (hover: none)').matches) return true; } catch { /* sem matchMedia */ }
+  return false;
+}
+
 function armVideo(el) {
   el.setAttribute('playsinline', '');
   el.setAttribute('webkit-playsinline', '');
@@ -165,17 +174,20 @@ function waitForVideoFrame(el, ms = 2000) {
 function arriveSheet(visit, origin) {
   let photoData = null;
   let stream = null;
+  const nativeFirst = preferNativeCamera();
   const c = h(`<div>
     <p class="sub" style="margin:0 0 1rem">Tire uma foto do visitante na portaria. A imagem fica no histórico, com acesso só do morador, da segurança e da administração, e é apagada ao fim de 90 dias.</p>
     <video class="arrive-preview video" id="arrive-video" playsinline webkit-playsinline muted autoplay hidden></video>
-    <img class="arrive-preview" id="arrive-img" alt="Pré-visualização" hidden>
+    <img class="arrive-preview" id="arrive-img" alt="Pré-visualização da foto" hidden>
     <input type="file" id="arrive-file-camera" accept="image/*" capture="environment" hidden>
     <input type="file" id="arrive-file-gallery" accept="image/*" hidden>
     <div class="arrive-actions">
       <button type="button" class="btn btn-lg btn-block" id="arrive-shot">Tirar foto</button>
-      <button type="button" class="btn btn-lg btn-block" id="arrive-native">Usar câmara do telemóvel</button>
+      <button type="button" class="btn btn-lg btn-block" id="arrive-native" ${nativeFirst ? 'hidden' : ''}>Usar câmara do telemóvel</button>
       <button type="button" class="btn btn-tinted btn-block" id="arrive-pick">Escolher da galeria</button>
-      <button type="button" class="btn btn-lg btn-green btn-block" data-arrive-confirm>Registar chegada</button>
+      <button type="button" class="btn btn-lg btn-block" id="arrive-retry" hidden>Repetir</button>
+      <button type="button" class="btn btn-lg btn-green btn-block" id="arrive-use" hidden>Usar foto</button>
+      <button type="button" class="btn btn-lg btn-green btn-block" data-arrive-confirm hidden>Registar chegada</button>
       <button type="button" class="btn btn-tinted btn-block" data-arrive-skip>Continuar sem foto</button>
     </div>
   </div>`);
@@ -183,7 +195,14 @@ function arriveSheet(visit, origin) {
   const img = $('#arrive-img', c);
   const fileCamera = $('#arrive-file-camera', c);
   const fileGallery = $('#arrive-file-gallery', c);
+  const shotBtn = $('#arrive-shot', c);
+  const nativeBtn = $('#arrive-native', c);
+  const pickBtn = $('#arrive-pick', c);
+  const retryBtn = $('#arrive-retry', c);
+  const useBtn = $('#arrive-use', c);
+  const confirmBtn = $('[data-arrive-confirm]', c);
   armVideo(video);
+
   function stopCam() {
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
@@ -195,6 +214,23 @@ function arriveSheet(visit, origin) {
   }
   const sheet = openSheet({ title: `Chegada · ${visit.visitor_name}`, content: c, origin, onClose: stopCam });
 
+  function showCaptureActions() {
+    shotBtn.hidden = false;
+    nativeBtn.hidden = nativeFirst;
+    pickBtn.hidden = false;
+    retryBtn.hidden = true;
+    useBtn.hidden = true;
+    confirmBtn.hidden = !photoData;
+  }
+  function showPreviewActions() {
+    shotBtn.hidden = true;
+    nativeBtn.hidden = true;
+    pickBtn.hidden = true;
+    retryBtn.hidden = false;
+    useBtn.hidden = false;
+    confirmBtn.hidden = true;
+  }
+
   async function useBlob(blob) {
     if (!blob) return;
     const compact = await compressJpeg(blob);
@@ -202,22 +238,38 @@ function arriveSheet(visit, origin) {
     img.src = photoData;
     img.hidden = false;
     stopCam();
-    $('#arrive-shot', c).textContent = 'Tirar outra';
+    showPreviewActions();
   }
   function openNativeCamera() {
     stopCam();
     fileCamera.value = '';
     fileCamera.click();
   }
-  async function openCamera() {
+  function retake() {
+    photoData = null;
+    img.hidden = true;
+    img.removeAttribute('src');
+    showCaptureActions();
+    confirmBtn.hidden = true;
+    if (nativeFirst) openNativeCamera();
+  }
+  function acceptPhoto() {
+    if (!photoData) return;
+    useBtn.hidden = true;
+    retryBtn.hidden = false;
+    confirmBtn.hidden = false;
+    toast('Foto pronta a registar');
+  }
+
+  async function openInlineCamera() {
     if (!navigator.mediaDevices?.getUserMedia) { openNativeCamera(); return; }
     try {
       img.hidden = true;
       armVideo(video);
       video.hidden = false;
-      void video.offsetWidth; // força tamanho não nulo antes do srcObject
+      void video.offsetWidth;
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      armVideo(video); // atributos de novo, imediatamente antes do srcObject
+      armVideo(video);
       video.srcObject = stream;
       if (video.readyState < 1) {
         await new Promise((resolve) => {
@@ -225,36 +277,40 @@ function arriveSheet(visit, origin) {
           video.addEventListener('loadedmetadata', () => { clearTimeout(t); resolve(); }, { once: true });
         });
       }
-      try { await video.play(); } catch { /* o fallback abaixo trata a ausência de frames */ }
+      try { await video.play(); } catch { /* fallback abaixo */ }
       const ready = await waitForVideoFrame(video, 2000);
       if (!ready) {
         toast('A pré-visualização não apareceu. A abrir a câmara do telemóvel.');
         openNativeCamera();
         return;
       }
-      $('#arrive-shot', c).textContent = 'Capturar';
+      shotBtn.textContent = 'Capturar';
     } catch {
       openNativeCamera();
     }
   }
-  $('#arrive-shot', c).addEventListener('click', async () => {
-    if (stream && !video.hidden) {
-      if (!(video.videoWidth > 0)) {
-        toast('A câmara ainda não está pronta. Use a câmara do telemóvel.');
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext('2d').drawImage(video, 0, 0);
-      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
-      await useBlob(blob);
+  async function captureFrame() {
+    if (!(video.videoWidth > 0)) {
+      toast('A câmara ainda não está pronta. Use a câmara do telemóvel.');
       return;
     }
-    await openCamera();
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
+    await useBlob(blob);
+  }
+
+  shotBtn.addEventListener('click', async () => {
+    if (nativeFirst) { openNativeCamera(); return; }
+    if (stream && !video.hidden) { await captureFrame(); return; }
+    await openInlineCamera();
   });
-  $('#arrive-native', c).addEventListener('click', openNativeCamera);
-  $('#arrive-pick', c).addEventListener('click', () => { fileGallery.value = ''; fileGallery.click(); });
+  nativeBtn.addEventListener('click', openNativeCamera);
+  retryBtn.addEventListener('click', retake);
+  useBtn.addEventListener('click', acceptPhoto);
+  pickBtn.addEventListener('click', () => { fileGallery.value = ''; fileGallery.click(); });
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0];
     if (f) await useBlob(f);
