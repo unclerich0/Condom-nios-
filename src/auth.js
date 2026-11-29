@@ -24,9 +24,18 @@ function publicUser(u) {
   return { ...rest, active: !!rest.active };
 }
 
+function cookieOpts(secure) {
+  return { httpOnly: true, sameSite: 'lax', secure: !!secure, path: '/' };
+}
+
 async function issue(res, db, user, secure) {
   const token = jwt.sign({ sub: user.id, role: user.role }, await jwtSecret(db), { expiresIn: TTL_SECONDS });
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: !!secure, maxAge: TTL_SECONDS * 1000, path: '/' });
+  res.cookie(COOKIE, token, { ...cookieOpts(secure), maxAge: TTL_SECONDS * 1000 });
+}
+
+function clearSessionCookie(res, secure) {
+  // As opções têm de coincidir com as do cookie original, senão o Safari ignora o clear.
+  res.clearCookie(COOKIE, cookieOpts(secure));
 }
 
 function authenticate(db) {
@@ -58,4 +67,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { COOKIE, issue, authenticate, requireRole, hashPassword, checkPassword, publicUser };
+module.exports = { COOKIE, cookieOpts, issue, clearSessionCookie, authenticate, requireRole, hashPassword, checkPassword, publicUser };

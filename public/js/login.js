@@ -1,14 +1,28 @@
 import { $, $$, icon, installPressFeedback, installGlass, toast, busy, haptic, Spring, reducedMotion } from './ui.js';
-import { post, homeFor, registerSW } from './api.js';
+import { post, homeFor, registerSW, clearClientSession, logout } from './api.js';
 
 installPressFeedback();
 installGlass();
 registerSW();
 $$('[data-chev]').forEach((el) => { el.innerHTML = icon.chevron; });
 
-// Já tem sessão? Vai direto para o painel certo.
-fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((me) => { if (me) location.replace(homeFor(me.role)); }).catch(() => {});
-if (new URLSearchParams(location.search).has('expirada')) toast('A sessão expirou. Entre novamente.');
+// Não redirecciona automaticamente: isso impedia trocar de conta e, com /me em cache
+// ou o cookie mal apagado, voltava a entrar depois de «Terminar sessão».
+const params = new URLSearchParams(location.search);
+if (params.has('sair')) clearClientSession();
+if (params.has('expirada')) toast('A sessão expirou. Entre novamente.');
+if (params.has('sair')) toast('Sessão terminada.');
+
+const sessionBar = $('#session-bar');
+if (!params.has('sair')) {
+  fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((me) => {
+    if (!me || !sessionBar) return;
+    $('#session-name').textContent = `Já tem sessão como ${me.name}`;
+    sessionBar.hidden = false;
+    $('#session-continue').addEventListener('click', () => { location.href = homeFor(me.role); });
+    $('#session-switch').addEventListener('click', () => logout());
+  }).catch(() => {});
+}
 
 const form = $('#login');
 const errBox = $('#login-error');

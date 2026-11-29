@@ -3,7 +3,7 @@ import { toast } from './ui.js';
 
 export async function api(method, url, body) {
   const res = await fetch(url, {
-    method, credentials: 'same-origin',
+    method, credentials: 'same-origin', cache: 'no-store',
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -20,7 +20,7 @@ export const patch = (u, b = {}) => api('PATCH', u, b);
 /** Garante sessão com um dos papéis indicados; caso contrário volta ao login. */
 export async function requireSession(...roles) {
   try {
-    const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    const r = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) { location.replace('/?expirada=1'); return null; }
     const me = await r.json();
     if (roles.length && !roles.includes(me.role)) { location.href = homeFor(me.role); return null; }
@@ -28,9 +28,35 @@ export async function requireSession(...roles) {
   } catch { return null; }
 }
 export function homeFor(role) { return role === 'admin' ? '/admin' : role === 'seguranca' ? '/seguranca' : '/morador'; }
-export async function logout() { await post('/api/auth/logout'); location.href = '/'; }
+
+export function clearClientSession() {
+  try {
+    for (const store of [localStorage, sessionStorage]) {
+      const keys = [];
+      for (let i = 0; i < store.length; i++) keys.push(store.key(i));
+      for (const k of keys) if (k && /session|token|auth|cv_/i.test(k)) store.removeItem(k);
+    }
+  } catch { /* armazenamento indisponível */ }
+}
+
+export async function logout() {
+  try { await post('/api/auth/logout'); } catch { /* mesmo assim saímos */ }
+  clearClientSession();
+  location.replace('/?sair=1');
+}
 
 /** Liga ao canal SSE. O EventSource reconecta sozinho; ao reconectar pedimos um refresh. */
+
+/** Se o Safari restaurar a página da cache atrás/frente, confirma que a sessão ainda existe. */
+export function installSessionGuard() {
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || location.pathname === '/') return;
+    fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
+      if (!r.ok) location.replace('/?sair=1');
+    }).catch(() => {});
+  });
+}
+
 export function connectLive(handlers, statusEl) {
   let es, first = true;
   const setStatus = (on) => {
@@ -53,7 +79,7 @@ export function connectLive(handlers, statusEl) {
 let swReg = null;
 export async function registerSW() {
   if (!('serviceWorker' in navigator)) return null;
-  try { swReg = await navigator.serviceWorker.register('/sw.js?v=6'); } catch { swReg = null; }
+  try { swReg = await navigator.serviceWorker.register('/sw.js?v=7'); } catch { swReg = null; }
   return swReg;
 }
 export const notificationsSupported = () => 'Notification' in window;

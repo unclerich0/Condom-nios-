@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/css/app.css?v=6">
+<link rel="stylesheet" href="/css/app.css?v=7">
 
 <title>Entrar — Portaria</title>
 </head>
@@ -20,6 +20,12 @@
     <img class="logo" src="/icons/icon-192.png" alt="">
     <h1 class="large-title">Portaria</h1>
     <p class="lead sub">Gestão de visitas do condomínio</p>
+
+    <div id="session-bar" class="group" hidden style="margin-bottom:1rem">
+      <div class="cell"><div class="main"><div class="ttl" id="session-name"></div><div class="sub">Sessão ainda ativa neste dispositivo.</div></div></div>
+      <button type="button" class="cell tap" id="session-continue"><span class="main ttl tint">Continuar</span></button>
+      <button type="button" class="cell tap" id="session-switch"><span class="main ttl">Entrar com outra conta</span></button>
+    </div>
 
     <form id="login" novalidate>
       <div class="group">
@@ -39,6 +45,6 @@
     </div>
   </div>
 </main>
-<script type="module" src="/js/login.js?v=6"></script>
+<script type="module" src="/js/login.js?v=7"></script>
 </body>
 </html>

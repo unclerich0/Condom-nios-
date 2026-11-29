@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { requireRole, issue, checkPassword, hashPassword, publicUser, COOKIE } = require('../auth');
+const { requireRole, issue, clearSessionCookie, checkPassword, hashPassword, publicUser } = require('../auth');
 const { HttpError, str, bool } = require('../validate');
 const { nowIso } = require('../time');
 const { isUniqueViolation } = require('../db');
@@ -22,8 +22,17 @@ function authRouter({ db, svc, secureCookies }) {
     await svc.audit(u.id, 'auth.login', 'user', u.id);
     res.json(publicUser(u));
   });
-  r.post('/logout', (req, res) => { res.clearCookie(COOKIE, { path: '/' }); res.json({ ok: true }); });
-  r.get('/me', requireRole(), (req, res) => res.json(req.user));
+  r.post('/logout', (req, res) => {
+    clearSessionCookie(res, secureCookies);
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+  r.get('/me', requireRole(), (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.json(req.user);
+  });
+
   r.post('/password', requireRole(), async (req, res) => {
     const current = str(req.body?.current, { field: 'Palavra-passe atual', required: true });
     const next = str(req.body?.next, { field: 'Nova palavra-passe', required: true, max: 200 });

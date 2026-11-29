@@ -2,9 +2,10 @@
 // separadores de vidro flutuantes (iPhone) / barra lateral opaca com cabeçalho de vidro (iPad),
 // folha da conta. As páginas só declaram separadores e ecrãs.
 import { $, $$, h, esc, icon, Spring, hydrateIcons, installPressFeedback, installGlass, openSheet, toast, busy, setFieldError, haptic, initials, ROLE, makeSlider, expandSearch, reducedMotion, segmented } from './ui.js';
-import { post, patch, logout, enableNotifications, notificationsSupported, notificationsGranted } from './api.js';
+import { post, patch, logout, installSessionGuard, enableNotifications, notificationsSupported, notificationsGranted } from './api.js';
 
 export function mountShell({ me, tabs, actions = [], defaultTab, unitLine = '', onChange }) {
+  installSessionGuard();
   installPressFeedback();
   installGlass();
   hydrateIcons();

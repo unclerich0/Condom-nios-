@@ -1,13 +1,15 @@
 // Service worker: shell offline + Web Push + clique na notificação
-const CACHE = 'portaria-v6';
-const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css?v=6', '/js/ui.js?v=6', '/js/api.js?v=6', '/js/shell.js?v=6', '/js/history.js?v=6', '/js/photo.js?v=6', '/js/login.js?v=6', '/js/morador.js?v=6', '/js/seguranca.js?v=6', '/js/admin.js?v=6', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'portaria-v7';
+const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css?v=7', '/js/ui.js?v=7', '/js/api.js?v=7', '/js/shell.js?v=7', '/js/history.js?v=7', '/js/photo.js?v=7', '/js/login.js?v=7', '/js/morador.js?v=7', '/js/seguranca.js?v=7', '/js/admin.js?v=7', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // Nunca intercetar nem cachear API / autenticação / sessão.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/api')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const isAsset = /\.(js|css)$/.test(url.pathname) || url.pathname.endsWith('/sw.js');
   // js/css: network-first e a ignorar a cache HTTP (max-age da CDN/Safari).
   const req = isAsset ? new Request(e.request, { cache: 'reload' }) : e.request;
