@@ -1,6 +1,10 @@
 {
-  "_nota": "Só entram redes confirmadas. Facebook e TikTok: sem página oficial verificada em 2026-11-29. Para juntar uma rede, acrescente um objeto igual a este (icon deve existir em fonte/partes/simbolos.html) e corra node fonte/gerar.mjs.",
-  "toast": { "delayMs": 7000, "autoHideMs": 14000, "storageKey": "chefburger-seguir-v1" },
+  "_nota": "Só entram redes confirmadas (Instagram e TikTok indicados pelo dono). Facebook: sem página oficial verificada. Para juntar uma rede, acrescente um objeto igual a estes (icon deve existir em fonte/partes/simbolos.html; intentPath e androidPackage servem para abrir a app no Android) e corra node fonte/gerar.mjs.",
+  "toast": {
+    "delayMs": 7000,
+    "autoHideMs": 14000,
+    "storageKey": "chefburger-seguir-v1"
+  },
   "networks": [
     {
       "id": "instagram",
@@ -10,6 +14,18 @@
       "app": "instagram://user?username=chefburgerao",
       "androidPackage": "com.instagram.android",
       "icon": "i-ig",
+      "enabled": true,
+      "intentPath": "instagram.com/_u/chefburgerao/"
+    },
+    {
+      "id": "tiktok",
+      "label": "TikTok",
+      "handle": "chefburgerao",
+      "url": "https://www.tiktok.com/@chefburgerao",
+      "app": "snssdk1233://user/profile",
+      "androidPackage": "com.zhiliaoapp.musically",
+      "intentPath": "www.tiktok.com/@chefburgerao",
+      "icon": "i-tt",
       "enabled": true
     }
   ]

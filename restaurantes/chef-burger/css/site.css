@@ -876,3 +876,23 @@ html[data-enter="back"] main { animation: leaf-in-back 460ms var(--ease-out) bot
 @media (hover: hover) and (pointer: fine) { .follow__btn:hover, .follow__glass:hover { transform: translateY(-1px); } .follow__btn:hover .ic--arrow { transform: translateX(3px); } .follow-toast__x:hover { background: rgba(20, 21, 24, 0.07); } }
 @media (max-width: 380px) { .follow__text span { font-size: 0.8125rem; } .follow__btn { padding: 0 16px; } }
 @media (prefers-reduced-motion: reduce) { .follow-toast, .follow-toast.is-in { transform: none; transition: opacity 150ms ease; } }
+
+/* v16: várias redes (Instagram + TikTok) */
+.follow__marks { flex: none; display: flex; }
+.follow__marks .follow__mark + .follow__mark { margin-left: -12px; box-shadow: 0 0 0 3px var(--bg); }
+.follow-toast__acts { flex: none; display: flex; gap: 8px; }
+.follow--multi .follow__in { flex-wrap: wrap; }
+.follow--multi .follow__actions { flex: 1 1 100%; }
+.follow--multi .follow__btn { flex: 1 1 0; justify-content: center; }
+.follow-toast--multi { flex-wrap: wrap; row-gap: 10px; }
+.follow-toast--multi .follow__text { flex: 1 1 0; }
+.follow-toast--multi .follow-toast__x { order: 2; }
+.follow-toast--multi .follow-toast__acts { order: 3; flex: 1 1 100%; padding-right: 2px; }
+.follow-toast--multi .follow-toast__go { flex: 1 1 0; justify-content: center; }
+.follow-toast .follow__marks .follow__mark + .follow__mark { box-shadow: 0 0 0 3px rgba(244, 239, 230, 0.9); }
+@media (min-width: 640px) {
+  .follow--multi .follow__in { flex-wrap: nowrap; }
+  .follow--multi .follow__actions { flex: none; }
+  .follow--multi .follow__btn { flex: none; }
+}
+.follow-toast--multi .follow-toast__go { --btn-h: 46px; }

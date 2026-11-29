@@ -34,23 +34,26 @@ const GOOGLE_REVIEW = 'https://search.google.com/local/writereview?placeid=ChIJN
 // no iPhone o link https abre a app do Instagram por link universal (o esquema instagram:// falha em silêncio sem a app).
 const social = JSON.parse(fs.readFileSync(path.join(here, 'social.json'), 'utf8'));
 const nets = social.networks.filter((n) => n.enabled !== false);
-const netAttrs = (n) => `data-follow="${n.id}" data-app="${esc(n.app || '')}" data-intent="${esc(`intent://instagram.com/_u/${n.handle}/#Intent;package=${n.androidPackage};scheme=https;S.browser_fallback_url=${encodeURIComponent(n.url)};end`)}"`;
+const netAttrs = (n) => `data-follow="${n.id}" data-app="${esc(n.app || '')}" data-intent="${esc(`intent://${n.intentPath}#Intent;package=${n.androidPackage};scheme=https;S.browser_fallback_url=${encodeURIComponent(n.url)};end`)}"`;
 const netIcon = (n) => `<svg class="ic ic--brand" aria-hidden="true"><use href="#${n.icon}"/></svg>`;
+const marks = () => `<span class="follow__marks" aria-hidden="true">${nets.map((n) => `<span class="follow__mark">${netIcon(n)}</span>`).join('')}</span>`;
+const names = nets.map((n) => n.label).join(' e ');
+const multi = nets.length > 1 ? ' follow--multi' : '';
 const followBar = () => nets.length ? `
-    <aside class="follow" aria-labelledby="follow-t">
+    <aside class="follow${multi}" aria-labelledby="follow-t">
       <div class="wrap follow__in">
-        <span class="follow__mark" aria-hidden="true">${netIcon(nets[0])}</span>
-        <p class="follow__text"><strong id="follow-t">Siga o Chef Burger</strong><span>@${esc(nets[0].handle)} no ${esc(nets[0].label)}</span></p>
+        ${marks()}
+        <p class="follow__text"><strong id="follow-t">Siga o Chef Burger</strong><span>@${esc(nets[0].handle)} no ${esc(names)}</span></p>
         <span class="follow__actions">${nets.map((n) => `<a class="btn btn--ink follow__btn" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${nets.length > 1 ? esc(n.label) : 'Seguir'}<svg class="ic ic--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join('')}</span>
       </div>
     </aside>
 ` : '';
 const followBtns = () => nets.map((n) => `
-      <a class="btn glass book-review__btn follow__glass" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${netIcon(n)}Seguir no ${esc(n.label)}</a>`).join('');
-const followToast = () => nets.length ? `  <aside class="follow-toast glass" data-follow-toast data-delay="${social.toast.delayMs}" data-autohide="${social.toast.autoHideMs}" data-key="${esc(social.toast.storageKey)}" role="region" aria-label="Seguir o Chef Burger" hidden>
-    <span class="follow__mark" aria-hidden="true">${netIcon(nets[0])}</span>
-    <p class="follow__text"><strong>Siga-nos</strong><span>@${esc(nets[0].handle)}</span></p>
-    <a class="btn btn--ink follow-toast__go" href="${esc(nets[0].url)}" target="_blank" rel="noopener" ${netAttrs(nets[0])}>Seguir</a>
+      <a class="btn glass book-review__btn follow__glass" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${netIcon(n)}${nets.length > 1 ? esc(n.label) : `Seguir no ${esc(n.label)}`}</a>`).join('');
+const followToast = () => nets.length ? `  <aside class="follow-toast glass${multi ? ' follow-toast--multi' : ''}" data-follow-toast data-delay="${social.toast.delayMs}" data-autohide="${social.toast.autoHideMs}" data-key="${esc(social.toast.storageKey)}" role="region" aria-label="Seguir o Chef Burger" hidden>
+    ${marks()}
+    <p class="follow__text"><strong>Siga-nos</strong><span>${nets.length > 1 ? esc(names.replace(' e ', ' · ')) : `@${esc(nets[0].handle)}`}</span></p>
+    <span class="follow-toast__acts">${nets.map((n) => `<a class="btn btn--ink follow-toast__go" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${nets.length > 1 ? esc(n.label) : 'Seguir'}</a>`).join('')}</span>
     <button type="button" class="follow-toast__x" data-follow-close aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </aside>
 ` : '';
