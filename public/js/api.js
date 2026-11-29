@@ -79,7 +79,7 @@ export function connectLive(handlers, statusEl) {
 let swReg = null;
 export async function registerSW() {
   if (!('serviceWorker' in navigator)) return null;
-  try { swReg = await navigator.serviceWorker.register('/sw.js?v=7'); } catch { swReg = null; }
+  try { swReg = await navigator.serviceWorker.register('/sw.js?v=8'); } catch { swReg = null; }
   return swReg;
 }
 export const notificationsSupported = () => 'Notification' in window;
