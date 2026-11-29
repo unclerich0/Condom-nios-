@@ -129,16 +129,51 @@ async function act(btn, url, okMsg, { confirm = false } = {}) {
   }
 }
 
+function armVideo(el) {
+  el.setAttribute('playsinline', '');
+  el.setAttribute('webkit-playsinline', '');
+  el.playsInline = true;
+  el.muted = true;
+  el.defaultMuted = true;
+  el.autoplay = true;
+  el.controls = false;
+  el.setAttribute('muted', '');
+  el.setAttribute('autoplay', '');
+}
+
+function waitForVideoFrame(el, ms = 2000) {
+  if (el.videoWidth > 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      el.removeEventListener('loadeddata', onReady);
+      el.removeEventListener('playing', onReady);
+      clearInterval(tick);
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const onReady = () => { if (el.videoWidth > 0) finish(true); };
+    el.addEventListener('loadeddata', onReady);
+    el.addEventListener('playing', onReady);
+    const tick = setInterval(onReady, 100);
+    const timer = setTimeout(() => finish(false), ms);
+  });
+}
+
 function arriveSheet(visit, origin) {
   let photoData = null;
   let stream = null;
   const c = h(`<div>
     <p class="sub" style="margin:0 0 1rem">Tire uma foto do visitante na portaria. A imagem fica no histórico, com acesso só do morador, da segurança e da administração, e é apagada ao fim de 90 dias.</p>
-    <video class="arrive-preview video" id="arrive-video" autoplay muted playsinline hidden></video>
+    <video class="arrive-preview video" id="arrive-video" playsinline webkit-playsinline muted autoplay hidden></video>
     <img class="arrive-preview" id="arrive-img" alt="Pré-visualização" hidden>
-    <input type="file" id="arrive-file" accept="image/*" capture="environment" hidden>
+    <input type="file" id="arrive-file-camera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="arrive-file-gallery" accept="image/*" hidden>
     <div class="arrive-actions">
       <button type="button" class="btn btn-lg btn-block" id="arrive-shot">Tirar foto</button>
+      <button type="button" class="btn btn-lg btn-block" id="arrive-native">Usar câmara do telemóvel</button>
       <button type="button" class="btn btn-tinted btn-block" id="arrive-pick">Escolher da galeria</button>
       <button type="button" class="btn btn-lg btn-green btn-block" data-arrive-confirm>Registar chegada</button>
       <button type="button" class="btn btn-tinted btn-block" data-arrive-skip>Continuar sem foto</button>
@@ -146,53 +181,86 @@ function arriveSheet(visit, origin) {
   </div>`);
   const video = $('#arrive-video', c);
   const img = $('#arrive-img', c);
-  const file = $('#arrive-file', c);
+  const fileCamera = $('#arrive-file-camera', c);
+  const fileGallery = $('#arrive-file-gallery', c);
+  armVideo(video);
   function stopCam() {
-    if (!stream) return;
-    stream.getTracks().forEach((t) => t.stop());
-    stream = null;
-    video.srcObject = null;
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    }
+    if (video.srcObject) video.srcObject = null;
+    video.pause();
     video.hidden = true;
   }
   const sheet = openSheet({ title: `Chegada · ${visit.visitor_name}`, content: c, origin, onClose: stopCam });
 
   async function useBlob(blob) {
+    if (!blob) return;
     const compact = await compressJpeg(blob);
     photoData = await blobToDataUrl(compact);
     img.src = photoData;
     img.hidden = false;
     stopCam();
+    $('#arrive-shot', c).textContent = 'Tirar outra';
+  }
+  function openNativeCamera() {
+    stopCam();
+    fileCamera.value = '';
+    fileCamera.click();
   }
   async function openCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) { file.click(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { openNativeCamera(); return; }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      video.srcObject = stream;
-      video.hidden = false;
       img.hidden = true;
+      armVideo(video);
+      video.hidden = false;
+      void video.offsetWidth; // força tamanho não nulo antes do srcObject
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      armVideo(video); // atributos de novo, imediatamente antes do srcObject
+      video.srcObject = stream;
+      if (video.readyState < 1) {
+        await new Promise((resolve) => {
+          const t = setTimeout(resolve, 2000);
+          video.addEventListener('loadedmetadata', () => { clearTimeout(t); resolve(); }, { once: true });
+        });
+      }
+      try { await video.play(); } catch { /* o fallback abaixo trata a ausência de frames */ }
+      const ready = await waitForVideoFrame(video, 2000);
+      if (!ready) {
+        toast('A pré-visualização não apareceu. A abrir a câmara do telemóvel.');
+        openNativeCamera();
+        return;
+      }
       $('#arrive-shot', c).textContent = 'Capturar';
     } catch {
-      file.click();
+      openNativeCamera();
     }
   }
   $('#arrive-shot', c).addEventListener('click', async () => {
     if (stream && !video.hidden) {
+      if (!(video.videoWidth > 0)) {
+        toast('A câmara ainda não está pronta. Use a câmara do telemóvel.');
+        return;
+      }
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth || 800;
-      canvas.height = video.videoHeight || 600;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
       canvas.getContext('2d').drawImage(video, 0, 0);
       const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.92));
       await useBlob(blob);
-      $('#arrive-shot', c).textContent = 'Tirar outra';
       return;
     }
     await openCamera();
   });
-  $('#arrive-pick', c).addEventListener('click', () => file.click());
-  file.addEventListener('change', async () => {
-    const f = file.files && file.files[0];
+  $('#arrive-native', c).addEventListener('click', openNativeCamera);
+  $('#arrive-pick', c).addEventListener('click', () => { fileGallery.value = ''; fileGallery.click(); });
+  const onFile = async (e) => {
+    const f = e.target.files && e.target.files[0];
     if (f) await useBlob(f);
-  });
+  };
+  fileCamera.addEventListener('change', onFile);
+  fileGallery.addEventListener('change', onFile);
 
   async function submit(withPhoto) {
     const btn = withPhoto ? $('[data-arrive-confirm]', c) : $('[data-arrive-skip]', c);

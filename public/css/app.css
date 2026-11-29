@@ -489,6 +489,6 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 }
 
 .visit-photo { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .65rem; object-fit: cover; background: var(--fill-2); }
-.arrive-preview { width: 100%; aspect-ratio: 3/4; max-height: 22rem; object-fit: cover; border-radius: 1rem; background: #111; display: block; }
+.arrive-preview { width: 100%; min-height: 16rem; aspect-ratio: 3/4; max-height: 22rem; object-fit: cover; border-radius: 1rem; background: #111; display: block; }
 .arrive-preview.video { background: #111; }
 .arrive-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.25rem; }
