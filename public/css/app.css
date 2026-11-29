@@ -25,17 +25,18 @@
   --btn-blue: #0066d6; --btn-green: #0e7a34; --btn-red: #d00016;
   --btn-tint-fg: #0054b0; --btn-tint-red: #c41218;
 
-  /* GlassView regular — tinta subtil, não um leite opaco */
-  --glass-fill: rgba(255,255,255,.42);
-  --glass-fill-bar: rgba(255,255,255,.74);
-  --glass-track: rgba(120,120,128,.16);
-  --glass-spec: rgba(255,255,255,.92);
-  --glass-spec-soft: rgba(255,255,255,.34);
-  --glass-rim-dim: rgba(255,255,255,.36);
-  --glass-edge-ink: rgba(0,0,0,.10);
-  --glass-shadow-sm: 0 6px 18px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
-  --glass-press: rgba(255,255,255,.5);
-  --blur: 18px; --sat: 160%;
+  /* Liquid Glass iOS 26 — neutro e transparente; o conteúdo vê-se por baixo.
+     Sem tinta da cor de fundo (os botões verdes não pintam a barra). */
+  --glass-fill: rgba(255,255,255,.22);
+  --glass-fill-bar: rgba(255,255,255,.28);
+  --glass-track: rgba(255,255,255,.16);
+  --glass-spec: rgba(255,255,255,.94);
+  --glass-spec-soft: rgba(255,255,255,.42);
+  --glass-rim-dim: rgba(255,255,255,.40);
+  --glass-edge-ink: rgba(0,0,0,.12);
+  --glass-shadow-sm: 0 8px 24px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.06);
+  --glass-press: rgba(255,255,255,.55);
+  --blur: 28px; --sat: 190%;
   --scrim: rgba(0,0,0,.22);
 
   --r-group: 1.125rem;      /* grupos inset */
@@ -58,15 +59,15 @@
     --tint-glass: #9dccff; --label-glass: #e5e5ea;
     --btn-blue: #0066d6; --btn-green: #0e7a34; --btn-red: #d00016;
     --btn-tint-fg: #9dccff; --btn-tint-red: #ff8a84;
-    --glass-fill: rgba(44,44,48,.58);
-    --glass-fill-bar: rgba(48,48,54,.74);
-    --glass-track: rgba(120,120,128,.32);
-    --glass-spec: rgba(255,255,255,.42);
-    --glass-spec-soft: rgba(255,255,255,.14);
-    --glass-rim-dim: rgba(255,255,255,.16);
-    --glass-edge-ink: rgba(0,0,0,.5);
-    --glass-shadow-sm: 0 8px 22px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.32);
-    --glass-press: rgba(255,255,255,.24);
+    --glass-fill: rgba(28,28,32,.32);
+    --glass-fill-bar: rgba(28,28,32,.38);
+    --glass-track: rgba(255,255,255,.10);
+    --glass-spec: rgba(255,255,255,.48);
+    --glass-spec-soft: rgba(255,255,255,.18);
+    --glass-rim-dim: rgba(255,255,255,.20);
+    --glass-edge-ink: rgba(0,0,0,.45);
+    --glass-shadow-sm: 0 10px 28px rgba(0,0,0,.40), 0 1px 2px rgba(0,0,0,.28);
+    --glass-press: rgba(255,255,255,.28);
     --scrim: rgba(0,0,0,.5);
   }
 }
@@ -107,7 +108,7 @@ input, textarea, select { font-size: max(16px, 1rem); }
    ========================================================================== */
 .glass {
   position: relative; isolation: isolate;
-  background: color-mix(in srgb, var(--behind, transparent) var(--adapt, 0%), var(--glass-fill));
+  background: var(--glass-fill);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat));
   backdrop-filter: blur(var(--blur)) saturate(var(--sat));
   box-shadow:
@@ -206,7 +207,7 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 .gbtn {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.75rem; height: 2.75rem; padding: 0 .8rem;
   border: 0; border-radius: 999px; cursor: pointer; color: var(--tint-glass); font-weight: 600; font-size: 1rem;
-  --blur: 10px;
+  --blur: 20px;
   transition: color .2s ease;
 }
 .gbtn.round { width: 2.75rem; padding: 0; }
@@ -219,11 +220,10 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 .shell { min-height: 100dvh; }
 .navbar {
   position: sticky; top: 0; z-index: 40; padding-top: var(--safe-t); isolation: isolate;
-  --adapt: 10%;
-  background: color-mix(in srgb, var(--behind, transparent) var(--adapt), var(--glass-fill-bar));
+  background: var(--glass-fill-bar);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat));
   backdrop-filter: blur(var(--blur)) saturate(var(--sat));
-  box-shadow: 0 8px 20px rgba(0,0,0,.05), inset 0 1px 0 var(--glass-spec), inset 0 -8px 12px -12px var(--glass-edge-ink);
+  box-shadow: 0 8px 24px rgba(0,0,0,.08), inset 0 1px 0 var(--glass-spec), inset 0 -8px 12px -12px var(--glass-edge-ink);
 }
 .navbar::before {                       /* borda de scroll: véu da própria barra, sem lente SVG */
   content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -1.5rem; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .22s ease;
@@ -242,13 +242,13 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 .live.on i { background: var(--green); } .live.off i { background: var(--orange); }
 @media (max-width: 759px) { .live span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .nb-lead { padding-left: .35rem; } }
 
-.content { max-width: var(--maxw, 46rem); margin: 0 auto; padding: .35rem 1rem calc(7.5rem + var(--safe-b)); }
+.content { max-width: var(--maxw, 46rem); margin: 0 auto; padding: .35rem 1rem calc(9.5rem + var(--safe-b)); }
 .screen { animation: none; }
 
 /* Separadores flutuantes (telemóvel) */
 .tabbar { position: fixed; z-index: 50; left: 0; right: 0; bottom: calc(var(--safe-b) + .5rem); display: flex; justify-content: center; gap: .5rem; padding: 0 .75rem; pointer-events: none; }
-.tab-pill { pointer-events: auto; position: relative; display: flex; flex: 1; max-width: 26rem; padding: .25rem; border-radius: 2.25rem; --adapt: 8%; --blur: 16px; background: color-mix(in srgb, var(--glass-track) 55%, var(--glass-fill-bar)); }
-.tab-solo { pointer-events: auto; width: 3.75rem; border-radius: 50%; display: grid; place-items: center; color: var(--label); border: 0; cursor: pointer; --adapt: 16%; }
+.tab-pill { pointer-events: auto; position: relative; display: flex; flex: 1; max-width: 26rem; padding: .25rem; border-radius: 2.25rem; --blur: 32px; --sat: 200%; background: var(--glass-fill-bar); }
+.tab-solo { pointer-events: auto; width: 3.75rem; height: 3.75rem; border-radius: 50%; display: grid; place-items: center; color: var(--label); border: 0; cursor: pointer; --blur: 32px; --sat: 200%; background: var(--glass-fill-bar); }
 .tab-solo[aria-selected="true"] { color: var(--tint); }
 .tab-solo svg { width: 1.5rem; height: 1.5rem; }
 .tab { position: relative; z-index: 1; isolation: isolate; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: .15rem; min-height: 3.1rem; padding: .35rem .15rem .3rem; border: 0; background: none; border-radius: 2rem; color: var(--label-glass); cursor: pointer; font-size: .6875rem; font-weight: 500; letter-spacing: 0; }
@@ -260,7 +260,7 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 .tab span.t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--tint-glass); font-weight: 600; }
 .tab .tbadge { position: absolute; top: .2rem; left: calc(50% + .35rem); }
-.tab-ind { position: absolute; z-index: 0; top: .25rem; bottom: .25rem; left: 0; border-radius: 2rem; background: var(--cell); box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 1px 0 var(--glass-spec); will-change: transform; }
+.tab-ind { position: absolute; z-index: 0; top: .25rem; bottom: .25rem; left: 0; border-radius: 2rem; background: rgba(255,255,255,.48); box-shadow: 0 1px 4px rgba(0,0,0,.08), inset 0 1px 0 var(--glass-spec), inset 0 0 0 .5px var(--glass-rim-dim); will-change: transform; }
 
 /* Barra lateral flutuante (iPad / ecrãs largos) */
 .sidebar { display: none; }
@@ -272,11 +272,11 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
   .navbar-inner, .content { max-width: var(--maxw, 52rem); }
 }
 .sb-brand { display: flex; align-items: center; gap: .65rem; padding: .5rem .55rem .7rem; margin-bottom: .45rem; border-radius: 1.15rem; --blur: 14px; }
-.sb-brand.glass { background: color-mix(in srgb, var(--glass-track) 62%, var(--glass-fill)); }
+.sb-brand.glass { background: var(--glass-fill-bar); }
 .sb-brand img { width: 2.25rem; height: 2.25rem; border-radius: .55rem; }
 .sb-brand strong { display: block; font-size: 1.0625rem; letter-spacing: -0.022em; line-height: 1.15; }
 .sb-brand small { display: block; color: var(--label-glass); font-size: .8125rem; line-height: 1.2; }
-.sb-tabs .tab.glass { border-radius: .9rem; --blur: 10px; background: color-mix(in srgb, var(--glass-fill) 75%, transparent); }
+.sb-tabs .tab.glass { border-radius: .9rem; --blur: 16px; background: var(--glass-fill); }
 .sb-tabs .tab.glass::after {
   background:
     radial-gradient(circle at var(--px, 50%) var(--py, 30%), rgba(255,255,255, calc(var(--spec, 0) * .65)), transparent 68%),
@@ -449,6 +449,14 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 .cell .lbl { flex: none; width: 7.6rem; white-space: nowrap; font-size: 1.0625rem; letter-spacing: -0.022em; }
 .login .inline-input { text-align: left; }
 
+/* Sem backdrop-filter (alguns Android antigos): vidro mais opaco, ainda neutro. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass, .navbar, .searchfield, .segmented, .sb-brand, .tab-pill, .tab-solo, .gbtn {
+    background: color-mix(in srgb, var(--cell) 86%, transparent);
+    box-shadow: 0 8px 24px rgba(0,0,0,.12), 0 0 0 .5px var(--sep);
+  }
+}
+
 /* ---------- Acessibilidade ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
@@ -458,7 +466,7 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
 }
 @media (prefers-color-scheme: dark) {
   .sidebar { box-shadow: 0 14px 36px rgba(0,0,0,.55); }
-  .tab-ind, .sb-ind { background: rgba(255,255,255,.18); }
+  .tab-ind, .sb-ind { background: rgba(255,255,255,.20); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass, .navbar, .searchfield, .segmented, .sb-brand, .tab-pill, .tab-solo, .gbtn,
@@ -468,6 +476,7 @@ html[data-lens] .btn-plain { -webkit-backdrop-filter: none; backdrop-filter: non
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
   .glass, .navbar, .searchfield, .segmented, .sb-brand, .tab-pill, .tab-solo, .gbtn { background: var(--cell) !important; }
+  .tab-ind, .sb-ind { background: var(--fill-2) !important; }
   .btn:not(.btn-plain):not(.btn-gray):not(.btn-tinted) { background: var(--b-bg) !important; }
   .btn-gray { background: var(--fill-2) !important; }
   .btn-tinted { background: color-mix(in srgb, var(--b-fg) 14%, var(--cell)) !important; }

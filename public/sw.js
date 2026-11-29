@@ -1,6 +1,6 @@
 // Service worker: shell offline + Web Push + clique na notificação
-const CACHE = 'portaria-v8';
-const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css?v=8', '/js/ui.js?v=8', '/js/api.js?v=8', '/js/shell.js?v=8', '/js/history.js?v=8', '/js/photo.js?v=8', '/js/login.js?v=8', '/js/morador.js?v=8', '/js/seguranca.js?v=8', '/js/admin.js?v=8', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'portaria-v9';
+const SHELL = ['/', '/morador', '/seguranca', '/admin', '/css/app.css?v=9', '/js/ui.js?v=9', '/js/api.js?v=9', '/js/shell.js?v=9', '/js/history.js?v=9', '/js/photo.js?v=9', '/js/login.js?v=9', '/js/morador.js?v=9', '/js/seguranca.js?v=9', '/js/admin.js?v=9', '/icons/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
