@@ -29,7 +29,7 @@ const bookHref = (c) => `ementa.html#livro-${c.id}`;
 // (15845525897477371517) está dentro deste Place ID, e skip.menu liga-o a
 // maps/place/?q=place_id:ChIJNSxFp3YdUhoRfTZkvtmd5ts (Chef Huseyin, W17, 925 918 468).
 // Para trocar o destino, altere só esta constante.
-const GOOGLE_REVIEW = 'https://search.google.com/local/writereview?placeid=ChIJNSxFp3YdUhoRfTZkvtmd5ts';
+const GOOGLE_REVIEW = 'https://www.google.com/maps/search/?api=1&query=Restaurante%20INTENSO%20no%20Talatona%2C%20Luanda';
 // Seguir: redes em fonte/social.json (só as verificadas). No Android o intent abre a app e cai no site se faltar;
 // no iPhone o link https abre a app do Instagram por link universal (o esquema instagram:// falha em silêncio sem a app).
 const social = JSON.parse(fs.readFileSync(path.join(here, 'social.json'), 'utf8'));
