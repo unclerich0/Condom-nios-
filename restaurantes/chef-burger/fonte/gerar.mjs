@@ -43,14 +43,14 @@ const followBar = () => nets.length ? `
     <aside class="follow${multi}" aria-labelledby="follow-t">
       <div class="wrap follow__in">
         ${marks()}
-        <p class="follow__text"><strong id="follow-t">Siga o Chef Burger</strong><span>@${esc(nets[0].handle)} no ${esc(names)}</span></p>
+        <p class="follow__text"><strong id="follow-t">Siga o Seu Restaurante</strong><span>@${esc(nets[0].handle)} no ${esc(names)}</span></p>
         <span class="follow__actions">${nets.map((n) => `<a class="btn btn--ink follow__btn" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${nets.length > 1 ? esc(n.label) : 'Seguir'}<svg class="ic ic--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join('')}</span>
       </div>
     </aside>
 ` : '';
 const followBtns = () => nets.map((n) => `
       <a class="btn glass book-review__btn follow__glass" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${netIcon(n)}${nets.length > 1 ? esc(n.label) : `Seguir no ${esc(n.label)}`}</a>`).join('');
-const followToast = () => nets.length ? `  <aside class="follow-toast glass${multi ? ' follow-toast--multi' : ''}" data-follow-toast data-delay="${social.toast.delayMs}" data-autohide="${social.toast.autoHideMs}" data-key="${esc(social.toast.storageKey)}" role="region" aria-label="Seguir o Chef Burger" hidden>
+const followToast = () => nets.length ? `  <aside class="follow-toast glass${multi ? ' follow-toast--multi' : ''}" data-follow-toast data-delay="${social.toast.delayMs}" data-autohide="${social.toast.autoHideMs}" data-key="${esc(social.toast.storageKey)}" role="region" aria-label="Seguir o Seu Restaurante" hidden>
     ${marks()}
     <p class="follow__text"><strong>Siga-nos</strong><span>${nets.length > 1 ? esc(names.replace(' e ', ' · ')) : `@${esc(nets[0].handle)}`}</span></p>
     <span class="follow-toast__acts">${nets.map((n) => `<a class="btn btn--ink follow-toast__go" href="${esc(n.url)}" target="_blank" rel="noopener" ${netAttrs(n)}>${nets.length > 1 ? esc(n.label) : 'Seguir'}</a>`).join('')}</span>
@@ -95,12 +95,12 @@ const navLinks = (page) => [
   ['onde', page === 'inicio' ? '#onde' : './#onde', 'Onde estamos', -1],
 ].map(([k, href, t, idx]) => `        <a href="${href}" data-idx="${idx}"${(k === 'ementa' && page !== 'inicio') ? ' aria-current="page"' : ''}>${t}</a>`).join('\n');
 
-const restaurantLd = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"Chef Burger","alternateName":["Chef Hüseyin İstanbul Burger","Chef Huseyin Burger & Pizza"],"servesCuisine":["Turca","Hambúrgueres","Pizza","Grelhados","Halal"],"telephone":"+244925918468","image":"https://chef-burger-kilamba.onrender.com/img/og.jpg","address":{"@type":"PostalAddress","streetAddress":"Quarteirão W17, Centralidade do Kilamba","addressLocality":"Kilamba","addressRegion":"Luanda","addressCountry":"AO"},"hasMap":"https://www.google.com/maps?cid=15845525897477371517","acceptsReservations":true,"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday"],"opens":"08:00","closes":"22:30"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Friday","Saturday","Sunday"],"opens":"08:00","closes":"23:30"}],"sameAs":["https://www.instagram.com/chefburgerao/","https://www.facebook.com/profile.php?id=100083841722074","https://www.tiktok.com/@chefburgerao"],"hasMenu":"https://chef-burger-kilamba.onrender.com/ementa.html"}</script>`;
+const restaurantLd = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Restaurant","name":"Seu Restaurante","servesCuisine":["Turca","Hambúrgueres","Pizza","Grelhados","Halal"],"telephone":"+244925918468","image":"https://chef-burger-kilamba.onrender.com/img/og.jpg","address":{"@type":"PostalAddress","streetAddress":"Quarteirão W17, Centralidade do Kilamba","addressLocality":"Kilamba","addressRegion":"Luanda","addressCountry":"AO"},"hasMap":"https://www.google.com/maps?cid=15845525897477371517","acceptsReservations":true,"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday"],"opens":"08:00","closes":"22:30"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Friday","Saturday","Sunday"],"opens":"08:00","closes":"23:30"}],"sameAs":["https://www.instagram.com/","https://www.facebook.com/","https://www.tiktok.com/"],"hasMenu":"https://chef-burger-kilamba.onrender.com/ementa.html"}</script>`;
 const sectionLd = (c) => ({ '@type': 'MenuSection', name: c.title, hasMenuItem: c.dishes.map((d) => ({
   '@type': 'MenuItem', name: d.name, ...(d.desc ? { description: d.desc } : {}), suitableForDiet: 'https://schema.org/HalalDiet',
   offers: d.prices.map((p) => ({ '@type': 'Offer', price: p.kz, priceCurrency: 'AOA', ...(p.v ? { name: p.v } : {}) })),
 })) });
-const menuLd = { '@context': 'https://schema.org', '@type': 'Menu', name: 'Ementa do Chef Burger', inLanguage: 'pt-AO', hasMenuSection: menu.map(sectionLd) };
+const menuLd = { '@context': 'https://schema.org', '@type': 'Menu', name: 'Ementa do Seu Restaurante', inLanguage: 'pt-AO', hasMenuSection: menu.map(sectionLd) };
 
 function page({ name, idx, title, desc, preload = '', ld = '', main, scripts = '' }) {
   const H = name === 'inicio' ? '' : './';
@@ -152,7 +152,7 @@ function livro() {
   if (pages.length % 2) pages.push(`<div class="page page--note"><div class="page__in"><p class="page__t">Bom apetite.</p><p class="page__intro">Toque no preço para juntar ao pedido. O pedido segue pelo WhatsApp e a equipa responde a confirmar.</p></div></div>`);
   pages.push(`<div class="page page--cover page--back" data-density="hard"><div class="page__in">
           <p class="cover__brand"><span class="brand__chef">Chef</span><span class="brand__burger">Burger</span></p>
-          <p class="cover__s">Quarteirão W17, Centralidade do Kilamba · +244 925 918 468 · @chefburgerao</p>
+          <p class="cover__s">Quarteirão W17, Centralidade do Kilamba · +244 925 918 468 · @seurestaurante</p>
         </div></div>`);
   return `    <section class="book-sec" id="livro" aria-labelledby="livro-t" data-book-sec>
       <div class="wrap book-sec__head">
@@ -183,7 +183,7 @@ const cards = menu.map((c, i) => `        <li class="card"><a href="${bookHref(c
         </a></li>`).join('\n');
 out['index.html'] = page({
   name: 'inicio', idx: -1,
-  title: 'Chef Burger · Hambúrgueres turcos halal no Kilamba',
+  title: 'Seu Restaurante · Hambúrgueres turcos halal no Kilamba',
   desc: 'Hambúrgueres, grelhados e pizzas turcas, 100% halal, do chef Hüseyin Daştan, no Quarteirão W17 do Kilamba. Ementa com preços em kwanzas, pedido pelo WhatsApp e reserva de mesa.',
   preload: `  <link rel="preload" href="video/hero.webp" as="image" media="(min-width: 640px)" fetchpriority="high">\n  <link rel="preload" href="video/hero-phone.webp" as="image" media="(max-width: 639px)" fetchpriority="high">`,
   ld: '  ' + restaurantLd,
@@ -195,8 +195,8 @@ out['index.html'] = page({
 /* ---------- A ementa: o livro, aberto logo ---------- */
 out['ementa.html'] = page({
   name: 'ementa', idx: 0,
-  title: 'Ementa · Chef Burger, Kilamba',
-  desc: `Os ${total} pratos do Chef Burger com o preço da carta em kwanzas: hambúrgueres, pizzas, grelhados turcos, faita, meze, matabicho, sobremesas e bebidas. Pedido pelo WhatsApp.`,
+  title: 'Ementa · Seu Restaurante, Kilamba',
+  desc: `Os ${total} pratos do Seu Restaurante com o preço da carta em kwanzas: hambúrgueres, pizzas, grelhados turcos, faita, meze, matabicho, sobremesas e bebidas. Pedido pelo WhatsApp.`,
   ld: `  <script type="application/ld+json">${JSON.stringify(menuLd)}</script>`,
   scripts: '  <script src="js/vendor/page-flip.browser.js" defer></script>\n  <script src="js/livro.js" defer></script>\n',
   main: `${catbar(0)}
@@ -217,14 +217,14 @@ const stub = (c) => `<!DOCTYPE html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${esc(c.title)} · Ementa do Chef Burger</title>
+  <title>${esc(c.title)} · Ementa do Seu Restaurante</title>
   <meta name="robots" content="noindex, follow">
   <link rel="canonical" href="https://chef-burger-kilamba.onrender.com/${bookHref(c)}">
   <meta http-equiv="refresh" content="0; url=${bookHref(c)}">
   <script>location.replace(${JSON.stringify(bookHref(c))});</script>
 </head>
 <body style="font-family: system-ui, sans-serif; padding: 24px; background: #f4efe6; color: #141518;">
-  <p><a href="${bookHref(c)}">${esc(c.title)}: abrir a ementa do Chef Burger</a></p>
+  <p><a href="${bookHref(c)}">${esc(c.title)}: abrir a ementa do Seu Restaurante</a></p>
 </body>
 </html>
 `;

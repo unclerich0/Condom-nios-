@@ -455,7 +455,7 @@
 
   function orderMessage() {
     var f = order.elements;
-    var lines = ["Olá, Chef Burger. Quero fazer um pedido.", ""];
+    var lines = ["Olá, Seu Restaurante. Quero fazer um pedido.", ""];
     cart.forEach(function (i) { lines.push(i.qty + "× " + i.name + (i.variant ? " (" + i.variant + ")" : "") + " — " + kz(i.qty * i.kz)); });
     lines.push("", "Total: " + kz(totals().kz));
     if (cart.some(function (i) { return i.cat === "pizzas"; })) lines.push("As pizzas levam o preço escolhido na carta; confirmem o tamanho, por favor.");
@@ -784,7 +784,7 @@
       check("nome", !f.nome.value.trim() ? "Escreva o seu nome." : "");
       check("telefone", !phoneOk(f.telefone.value) ? "Escreva um telefone com pelo menos 9 algarismos." : "");
       if (!ok) { first.focus(); return; }
-      var lines = ["Olá, Chef Burger. Quero reservar uma mesa.", "", "Dia: " + longDate(dataInput.value), "Hora: " + hora.value.replace(":", "h"), "Pessoas: " + pessoas.value, "Nome: " + f.nome.value.trim(), "Telefone: " + f.telefone.value.trim()];
+      var lines = ["Olá, Seu Restaurante. Quero reservar uma mesa.", "", "Dia: " + longDate(dataInput.value), "Hora: " + hora.value.replace(":", "h"), "Pessoas: " + pessoas.value, "Nome: " + f.nome.value.trim(), "Telefone: " + f.telefone.value.trim()];
       if (f.nota.value.trim()) lines.push("Notas: " + f.nota.value.trim());
       sendWA(lines.join("\n"));
       say("Abrimos o WhatsApp com a reserva. Fica marcada quando a equipa responder.");

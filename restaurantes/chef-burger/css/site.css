@@ -896,3 +896,10 @@ html[data-enter="back"] main { animation: leaf-in-back 460ms var(--ease-out) bot
   .follow--multi .follow__btn { flex: none; }
 }
 .follow-toast--multi .follow-toast__go { --btn-h: 46px; }
+
+/* v17: o nome "Seu Restaurante" é mais comprido; no telemóvel a marca encolhe para o carrinho caber */
+@media (max-width: 639px) {
+  .nav .brand { gap: 0.28em; }
+  .nav .brand__chef { font-size: 0.875rem; }
+  .nav .brand__burger { font-size: 0.9375rem; font-stretch: 110%; letter-spacing: 0; }
+}

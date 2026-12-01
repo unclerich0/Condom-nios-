@@ -1,6 +1,6 @@
 {
-  "name": "Chef Burger",
-  "short_name": "Chef Burger",
+  "name": "Seu Restaurante",
+  "short_name": "Seu Restaurante",
   "lang": "pt-AO",
   "start_url": "./",
   "display": "standalone",

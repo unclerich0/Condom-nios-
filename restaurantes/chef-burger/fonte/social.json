@@ -9,22 +9,22 @@
     {
       "id": "instagram",
       "label": "Instagram",
-      "handle": "chefburgerao",
-      "url": "https://www.instagram.com/chefburgerao/",
-      "app": "instagram://user?username=chefburgerao",
+      "handle": "seurestaurante",
+      "url": "https://www.instagram.com/",
+      "app": "instagram://user?username=seurestaurante",
       "androidPackage": "com.instagram.android",
       "icon": "i-ig",
       "enabled": true,
-      "intentPath": "instagram.com/_u/chefburgerao/"
+      "intentPath": "instagram.com/"
     },
     {
       "id": "tiktok",
       "label": "TikTok",
-      "handle": "chefburgerao",
-      "url": "https://www.tiktok.com/@chefburgerao",
+      "handle": "seurestaurante",
+      "url": "https://www.tiktok.com/",
       "app": "snssdk1233://user/profile",
       "androidPackage": "com.zhiliaoapp.musically",
-      "intentPath": "www.tiktok.com/@chefburgerao",
+      "intentPath": "www.tiktok.com/",
       "icon": "i-tt",
       "enabled": true
     }
