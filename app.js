@@ -97,6 +97,14 @@
 
   function setStatus(text) {
     statusEl.textContent = text;
+    statusEl.dataset.state = text === "online" ? "online" : "busy";
+  }
+
+  function setClock() {
+    var el = document.getElementById("clock");
+    if (!el) return;
+    var t = Agent.now();
+    el.textContent = pad(t.h) + ":" + pad(t.min);
   }
 
   function showTyping() {
@@ -239,6 +247,7 @@
     });
     setChips(w.chips);
     setStatus("online");
+    setClock();
     input.focus({ preventScroll: true });
   }
 
@@ -274,8 +283,12 @@
       setChips(result.chips);
     });
     setStatus("online");
+    setClock();
     requestAnimationFrame(function () { scrollBottom(false); });
   }
+
+  setClock();
+  setInterval(setClock, 30000);
 
   if (/[?&]shot=1/.test(location.search)) seedShot();
   else startFresh();
