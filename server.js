@@ -106,6 +106,8 @@ function buildPrompt(cfg) {
       "). No fim, resume e pede confirmação. A reserva fica pendente da equipa; não inventes mesas livres. Para grupos maiores, indica o telefone " +
       cfg.phone +
       ".",
+    "- Nome da reserva: só aceites um nome de pessoa dito pelo cliente. Frases como \"quero reservar\", \"marcar mesa\", \"reserva\", \"não sei\", saudações ou perguntas nunca são o nome; nesse caso pede o nome de forma simples.",
+    "- Se o cliente não souber o dia, a hora ou o número de pessoas, não repitas a mesma pergunta: sugere hoje ou amanhã com o horário, ou horas comuns (13h00, 20h00), e lembra que pode cancelar. Varia a frase.",
     "- Entrega e levantamento: " + cfg.delivery,
     "- Horário: " +
       h.weekdaysLabel +

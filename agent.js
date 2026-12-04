@@ -446,8 +446,16 @@
   function extractName(text) {
     var raw = String(text || "").trim();
     var m = raw.match(/(?:chamo-?me|meu nome e|meu nome é|sou a|sou o|sou|nome[:\s]+)\s*([A-Za-zÀ-ÿ'\- ]{2,40})/i);
-    if (m) return cleanName(m[1]);
+    if (m && !notAName(m[1])) return cleanName(m[1]);
     return null;
+  }
+
+  // Intent/command phrases, questions and "don't know" answers are never a name.
+  var NOT_NAME = /\b(quero|queria|gostaria|preciso|pode|podes|posso|reserv\w*|marc\w*|mesa|agend\w*|ementa|menu|horario|entreg\w*|pedido|pedir|pessoa\w*|hoje|amanha|sim|nao|ok|ola|oi|bom|boa|tudo|bem|obrigad\w*|cancel\w*|alter\w*|confirm\w*|sei|talvez|qualquer|depois|duvida|ajuda|quanto|onde|quando|como|qual|que)\b/;
+  function notAName(s) {
+    var raw = String(s || "").trim();
+    if (!raw || /\?/.test(raw)) return true;
+    return NOT_NAME.test(fold(raw));
   }
 
   function maybeBareName(text, awaitingName) {
@@ -455,8 +463,7 @@
     var raw = String(text || "").trim();
     if (!/^[A-Za-zÀ-ÿ'\-]+(?:\s+[A-Za-zÀ-ÿ'\-]+){0,3}$/.test(raw) || raw.length > 40) return null;
     var f = fold(raw);
-    var blocked = /^(sim|nao|ok|ola|oi|hoje|amanha|obrigado|obrigada|mesa|reserva|reservar|ementa|horario|entrega|cancelar|alterar|confirmar|pedido|ementa)$/;
-    if (blocked.test(f) || /(reserv|ementa|horari|entreg|pedido|pessoa|mesa|amanha|hoje)/.test(f)) return null;
+    if (notAName(raw)) return null;
     return extractName(raw) || cleanName(raw);
   }
 
@@ -492,6 +499,16 @@
     return "";
   }
 
+  function helpMissing(field, n) {
+    var st = openStatus();
+    var tail = n > 1 ? " Se preferir, diga \"cancelar\" e marcamos noutra altura." : "";
+    if (field === "nome") return (n > 1 ? "Basta o primeiro nome, por exemplo: Ana." : "Sem problema. Só preciso de um nome para a reserva, pode ser só o primeiro.") + tail;
+    if (field === "date") return (n > 1 ? "Pode escolher hoje ou amanhã nos botões abaixo." : "Tudo bem. Hoje estamos abertos até às " + st.closeLabel + ", e amanhã abrimos às 08h00. Prefere hoje ou amanhã?") + tail;
+    if (field === "time") return (n > 1 ? "Escolha uma das horas abaixo, ou diga outra." : "Sem stress. As horas mais pedidas são 13h00 ao almoço e 20h00 ao jantar. Qual lhe dá mais jeito?") + tail;
+    if (field === "pessoas") return (n > 1 ? "Diga só o número, por exemplo 2 ou 4." : "Mais ou menos quantos vão ser? Podemos ajustar depois, até 12 pessoas.") + tail;
+    return askMissing(field);
+  }
+
   function defaultChips() {
     return ["Ementa", "Horário", "Entrega", "Reservar mesa", "Fazer pedido"];
   }
@@ -501,9 +518,9 @@
   }
 
   function reservationChips(field) {
-    if (field === "date") return ["Hoje", "Amanhã", "Sábado", "Domingo"];
-    if (field === "time") return ["12h00", "13h00", "19h00", "20h00", "21h00"];
-    if (field === "pessoas") return ["2 pessoas", "4 pessoas", "6 pessoas"];
+    if (field === "date") return ["Hoje", "Amanhã", "Sábado", "Domingo", "Cancelar"];
+    if (field === "time") return ["12h00", "13h00", "19h00", "20h00", "21h00", "Cancelar"];
+    if (field === "pessoas") return ["2 pessoas", "4 pessoas", "6 pessoas", "Cancelar"];
     if (field === "nome") return ["Cancelar"];
     return defaultChips();
   }
@@ -514,7 +531,9 @@
       lastCategory: null,
       lastDish: null,
       handedOff: false,
-      lastIntents: []
+      lastIntents: [],
+      lastAsk: null,
+      askCount: 0
     };
   }
 
@@ -522,12 +541,16 @@
     var d = extractDate(text);
     var t = extractTime(text);
     var p = extractPeople(text);
+    if (!p && r.nome && r.date && r.time && !r.pessoas) {
+      var bare = String(text || "").trim().match(/^(\d{1,2})$/);
+      if (bare && +bare[1] > 0) p = +bare[1];
+    }
     var awaitingName = !r.nome;
     var n = extractName(text) || maybeBareName(text, awaitingName);
     if (d) r.date = d;
     if (t) r.time = t;
     if (p) r.pessoas = p;
-    if (n && !/\b(reserv|ementa|horari|entreg|pedido|pessoa|mesa)\b/.test(fold(n))) r.nome = n;
+    if (n && !notAName(n)) r.nome = n;
     if (r.time && r.date) {
       var chk = timeOk(r.date, r.time);
       if (!chk.ok) {
@@ -669,7 +692,15 @@
           chips = ["Sim, confirmar", "Alterar", "Cancelar"];
         } else {
           var lead = reservationSummary(r);
-          add((lead ? "Já tenho " + lead + ". " : "") + askMissing(miss));
+          var same = state.lastAsk === miss;
+          state.lastAsk = miss;
+          if (same && !warn) {
+            state.askCount = (state.askCount || 0) + 1;
+            add(helpMissing(miss, state.askCount));
+          } else {
+            state.askCount = 0;
+            add((lead ? "Já tenho " + lead + ". " : "") + askMissing(miss));
+          }
           chips = reservationChips(miss);
         }
       }
