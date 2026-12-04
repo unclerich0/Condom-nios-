@@ -11,9 +11,11 @@
   var app = document.querySelector(".app");
 
   var state = Agent.newState();
+  var history = [];
   var busy = false;
   var typingEl = null;
   var q = [];
+  var AI_TIMEOUT = 14000;
 
   function pad(n) { return String(n).padStart(2, "0"); }
 
@@ -124,12 +126,59 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
+  function remember(role, text) {
+    if (!text) return;
+    history.push({ role: role, text: String(text) });
+  }
+
+  function fromAI(data) {
+    if (!data || !data.reply) throw new Error("empty");
+    var messages = [{ type: "text", text: data.reply }];
+    if (data.link && data.link.href) messages[0].link = data.link;
+    if (data.handoff) {
+      messages.push({
+        type: "handoff",
+        title: "Atendente humano",
+        text: "A conversa foi passada a um colega. Responde daqui a pouco."
+      });
+    }
+    return {
+      messages: messages,
+      chips: (data.chips && data.chips.length) ? data.chips : Agent.defaultChips(),
+      state: state
+    };
+  }
+
+  async function askAI(raw) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, AI_TIMEOUT);
+    try {
+      var res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ history: history.concat([{ role: "user", text: raw }]) }),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error("bad status");
+      return fromAI(await res.json());
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function playReply(raw) {
     busy = true;
     input.disabled = false;
-    var result = Agent.reply(state, raw);
-    state = result.state;
+    var result;
+    try {
+      result = await askAI(raw);
+    } catch (err) {
+      result = Agent.reply(state, raw);
+      state = result.state;
+    }
+    remember("user", raw);
     var msgs = result.messages || [];
+    msgs.forEach(function (m) { if (m && m.text && m.type !== "handoff") remember("assistant", m.text); });
     for (var i = 0; i < msgs.length; i++) {
       showTyping();
       await wait(delayFor(msgs[i].text));
@@ -181,9 +230,13 @@
 
   function startFresh() {
     clearThread();
+    history = [];
     var w = Agent.welcome();
     state = w.state;
-    w.messages.forEach(function (m) { renderMessage(m, "in"); });
+    w.messages.forEach(function (m) {
+      renderMessage(m, "in");
+      if (m && m.text) remember("assistant", m.text);
+    });
     setChips(w.chips);
     setStatus("online");
     input.focus({ preventScroll: true });

@@ -1,0 +1,12 @@
+{
+  "name": "agente-whatsapp-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Demonstração do agente WhatsApp do Seu Restaurante, com IA no servidor e regras como plano B.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

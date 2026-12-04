@@ -1,0 +1,24 @@
+{
+  "id": "seu-restaurante",
+  "name": "Seu Restaurante",
+  "address": "Quarteirão W17, Centralidade do Kilamba, Luanda",
+  "phone": "+244 925 918 468",
+  "timezone": "Africa/Luanda",
+  "locale": "pt-AO",
+  "orderUrl": "https://chef-burger-kilamba.onrender.com/ementa.html",
+  "orderLabel": "Abrir a ementa para pedir",
+  "menuFile": "menu.js",
+  "hours": {
+    "open": "08h00",
+    "weekdays": "08h00–22h30",
+    "weekend": "08h00–23h30",
+    "weekdaysLabel": "Segunda a quinta",
+    "weekendLabel": "Sexta a domingo",
+    "breakfastUntil": "14h00"
+  },
+  "reservations": {
+    "maxPeople": 12
+  },
+  "delivery": "Entregamos e também pode vir buscar ao Quarteirão W17, na Centralidade do Kilamba. O cliente indica a zona e a morada; a equipa confirma se chega aí e quanto custa o envio.",
+  "defaultChips": ["Ementa", "Horário", "Entrega", "Reservar mesa", "Fazer pedido"]
+}
