@@ -576,6 +576,18 @@ body {
   border-top: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-edge);
 }
+.staff-link {
+  display: block;
+  width: max-content;
+  margin: 0.3rem auto 0;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.64rem;
+  color: var(--muted);
+  opacity: 0.6;
+  text-decoration: none;
+  transition: opacity 160ms ease;
+}
+.staff-link:hover, .staff-link:focus-visible { opacity: 1; text-decoration: underline; }
 .chips {
   display: flex;
   flex-wrap: wrap;

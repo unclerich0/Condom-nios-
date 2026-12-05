@@ -174,6 +174,28 @@
     }
   }
 
+  /* Fallback agent finished an order: send it to the restaurant dashboard. */
+  async function submitOrder(payload) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, AI_TIMEOUT);
+    try {
+      var res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (res.status === 422) return Agent.orderFailed(state, data.message || "dados em falta.");
+      if (!res.ok || !data.order) throw new Error("bad status");
+      return Agent.orderDone(state, data.order);
+    } catch (err) {
+      return Agent.orderFailed(state);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function playReply(raw) {
     busy = true;
     input.disabled = false;
@@ -183,6 +205,11 @@
     } catch (err) {
       result = Agent.reply(state, raw);
       state = result.state;
+      if (result.submit) {
+        showTyping();
+        result = await submitOrder(result.submit);
+        state = result.state;
+      }
     }
     remember("user", raw);
     var msgs = result.messages || [];

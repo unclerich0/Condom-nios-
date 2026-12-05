@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#efe6dc">
+  <meta name="robots" content="noindex">
+  <title>Pedidos · Seu Restaurante</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="painel.css">
+</head>
+<body>
+  <main class="gate" id="gate">
+    <form class="gate__card" id="pinForm" autocomplete="off">
+      <h1>Painel de pedidos</h1>
+      <p>Seu Restaurante · só para a equipa</p>
+      <label class="sr-only" for="pin">PIN</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="32" required>
+      <p class="gate__err" id="pinErr" role="alert" hidden></p>
+      <button type="submit" class="btn btn--primary glass-btn">Entrar</button>
+      <a class="gate__back" href="index.html">Voltar ao chat</a>
+    </form>
+  </main>
+
+  <div class="board" id="board" hidden>
+    <header class="bar glass">
+      <div class="bar__in">
+        <div>
+          <h1 class="bar__title">Pedidos</h1>
+          <p class="bar__sub" id="sub" aria-live="polite">A carregar…</p>
+        </div>
+        <button type="button" class="btn glass-btn" id="logout">Sair</button>
+      </div>
+      <div class="filters" role="tablist" aria-label="Filtrar pedidos">
+        <button type="button" class="filter glass-btn" data-f="active" role="tab" aria-selected="true">Em curso</button>
+        <button type="button" class="filter glass-btn" data-f="all" role="tab" aria-selected="false">Todos</button>
+      </div>
+    </header>
+    <main class="list" id="list" aria-live="polite"></main>
+  </div>
+
+  <script src="painel.js"></script>
+</body>
+</html>

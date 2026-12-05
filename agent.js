@@ -276,9 +276,6 @@
       return "• " + d.name + " — " + priceText(d);
     });
     var note = "";
-    if (cat.id === "pizzas") {
-      note = "\n\nA carta dá dois preços por pizza; a equipa confirma o tamanho.";
-    }
     return intro + lines.join("\n") + note;
   }
 
@@ -533,7 +530,8 @@
       handedOff: false,
       lastIntents: [],
       lastAsk: null,
-      askCount: 0
+      askCount: 0,
+      cart: newCart()
     };
   }
 
@@ -601,6 +599,290 @@
       || (/\b(quero|queria)\b/.test(f) && /\b(um|uma|esse|essa|dois|duas)\b/.test(f));
   }
 
+  /* ---------- Order cart (rule-based fallback) ---------- */
+
+  var NUM_WORDS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8 };
+  var FINISH_RE = /\b(so isso|isso mesmo|e tudo|nada mais|mais nada|fechar|finalizar|terminar|concluir|fechar pedido|e so)\b/;
+
+  function newCart() {
+    return { active: false, step: "items", items: [], pending: null, last: null, name: null, phone: null, type: null, address: null };
+  }
+
+  function cartChipsItems(cart) {
+    return cart.items.length ? ["Fechar pedido", "Ementa", "Cancelar"] : categoryChips().slice(0, 4).concat(["Cancelar"]);
+  }
+
+  function extractQty(text, dish) {
+    var f = " " + fold(text) + " ";
+    if (dish) f = f.replace(fold(dish.name), " ");
+    var m = f.match(/\b(\d{1,2})\b/);
+    if (m && +m[1] > 0) return Math.min(+m[1], 20);
+    var toks = f.trim().split(" ");
+    for (var i = 0; i < toks.length; i++) {
+      if (NUM_WORDS[toks[i]]) return NUM_WORDS[toks[i]];
+    }
+    return 1;
+  }
+
+  function extractNotes(text) {
+    var m = String(text || "").match(/\b(sem (?!molho)[^,.;!?]+|extra [^,.;!?]+|nota:?\s*[^.;!?]+|bem passad[oa]|mal passad[oa])/i);
+    return m ? m[1].replace(/\s+/g, " ").trim().slice(0, 100) : "";
+  }
+
+  function hasPhrase(text, phrase) {
+    return (" " + fold(text) + " ").indexOf(" " + fold(phrase) + " ") !== -1;
+  }
+
+  function matchOption(text, options) {
+    var i;
+    for (i = 0; i < options.length; i++) {
+      if (hasPhrase(text, options[i])) return options[i];
+    }
+    var toks = tokens(text);
+    var hit = null;
+    var count = 0;
+    options.forEach(function (o) {
+      var ot = tokens(o).filter(function (t) { return t.length >= 4 && t !== "molho"; });
+      var ok = ot.some(function (t) { return toks.indexOf(t) !== -1; });
+      if (ok) { hit = o; count++; }
+    });
+    return count === 1 ? hit : null;
+  }
+
+  function matchVariant(text, dish) {
+    var vs = (dish.prices || []).map(function (p) { return p.v; }).filter(Boolean);
+    return matchOption(text, vs);
+  }
+
+  function priceFor(dish, variant) {
+    var ps = dish.prices || [];
+    if (ps.length === 1) return ps[0].kz;
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i].v === variant) return ps[i].kz;
+    }
+    return 0;
+  }
+
+  function itemLine(it) {
+    var line = it.qty + "x " + it.dish.name;
+    if (it.variant) line += " (" + it.variant + ")";
+    if (it.dish.sauce === "choose") line += ", molho: " + it.sauce;
+    else if (it.dish.sauce === "included") line += ", já vem com " + it.dish.sauceName;
+    if (it.notes) line += ", nota: " + it.notes;
+    return line + " — " + kz(priceFor(it.dish, it.variant) * it.qty);
+  }
+
+  function cartTotal(cart) {
+    return cart.items.reduce(function (n, it) { return n + priceFor(it.dish, it.variant) * it.qty; }, 0);
+  }
+
+  function cartSummary(cart) {
+    var lines = ["Resumo do pedido:"];
+    cart.items.forEach(function (it) { lines.push(itemLine(it)); });
+    lines.push("Nome: " + cart.name + " · Tel: " + cart.phone);
+    lines.push(cart.type === "entrega" ? "Entrega em: " + cart.address : "Levantamento no restaurante");
+    lines.push("Total: " + kz(cartTotal(cart)) + (cart.type === "entrega" ? " (sem o envio, que a equipa confirma)" : ""));
+    lines.push("Confirma?");
+    return lines.join("\n");
+  }
+
+  function cartPayload(cart) {
+    return {
+      customer: { name: cart.name, phone: cart.phone },
+      type: cart.type,
+      address: cart.type === "entrega" ? cart.address : "",
+      items: cart.items.map(function (it) {
+        return { name: it.dish.name, variant: it.variant || "", qty: it.qty, sauce: it.sauce || "", notes: it.notes || "" };
+      })
+    };
+  }
+
+  function cartNextStep(cart) {
+    if (!cart.name) return "name";
+    if (!cart.phone) return "phone";
+    if (!cart.type) return "type";
+    if (cart.type === "entrega" && !cart.address) return "address";
+    return "confirm";
+  }
+
+  function cartAsk(cart) {
+    var step = cartNextStep(cart);
+    cart.step = step;
+    if (step === "name") return { text: "Perfeito. Qual é o seu nome?", chips: ["Cancelar"] };
+    if (step === "phone") return { text: "Obrigado, " + cart.name + ". Qual é o seu telefone?", chips: ["Cancelar"] };
+    if (step === "type") return { text: "É para entrega ou vem levantar ao restaurante?", chips: ["Entrega", "Levantamento", "Cancelar"] };
+    if (step === "address") return { text: "Qual é a morada da entrega? Indique a zona e a referência.", chips: ["Cancelar"] };
+    return { text: cartSummary(cart), chips: ["Sim, confirmar", "Alterar", "Cancelar"] };
+  }
+
+  // Moves a pending dish forward: asks for size or sauce if still needed, else adds it.
+  function cartAdvance(cart) {
+    var p = cart.pending;
+    var d = p.dish;
+    if ((d.prices || []).length > 1 && !p.variant) {
+      return {
+        text: "Que tamanho quer para " + d.name + "? " + priceText(d) + ".",
+        chips: d.prices.map(function (x) { return x.v; }).concat(["Cancelar"])
+      };
+    }
+    if (d.sauce === "choose" && !p.sauce) {
+      return {
+        text: "Que molho quer para " + d.name + "? Temos: " + d.sauceOptions.join(", ") + ".",
+        chips: d.sauceOptions.concat(["Cancelar"])
+      };
+    }
+    var item = { dish: d, qty: p.qty, variant: p.variant, sauce: p.sauce, notes: p.notes };
+    cart.items.push(item);
+    cart.last = item;
+    cart.pending = null;
+    return { text: "Anotei " + itemLine(item).replace(/ — .*$/, "") + ". Mais alguma coisa?", chips: cartChipsItems(cart) };
+  }
+
+  function cartReply(state, text, ctx) {
+    var cart = state.cart;
+    var intents = ctx.intents;
+    var messages = [];
+    function add(m) { messages.push({ type: "text", text: m }); }
+    function out(chips) { state.lastIntents = intents; return { messages: messages, chips: chips, state: state }; }
+    function say(a) { add(a.text); return out(a.chips); }
+
+    if (ctx.startCart) {
+      cart.active = true;
+      cart.step = "items";
+      cart.items = [];
+      cart.pending = null;
+      if (!ctx.topDish) {
+        add("Claro, faço o seu pedido aqui. O que quer? Diga o prato ou escolha uma parte da ementa.");
+        return out(cartChipsItems(cart));
+      }
+    }
+
+    if (wantsCancel(text)) {
+      state.cart = newCart();
+      add("Certo, cancelei o pedido. Se quiser pedir outra vez, é só dizer.");
+      return out(defaultChips());
+    }
+
+    if (cart.step === "name") {
+      var nm = extractName(text) || maybeBareName(text, true);
+      if (!nm) { add("Só preciso do seu nome, pode ser o primeiro. Por exemplo: Ana."); return out(["Cancelar"]); }
+      cart.name = nm;
+      return say(cartAsk(cart));
+    }
+    if (cart.step === "phone") {
+      var digits = String(text).replace(/\D/g, "");
+      if (digits.length < 9 || digits.length > 15 || !/^[+\d\s()-]+$/.test(String(text).trim())) {
+        add("Preciso de um número de telefone válido, por exemplo 923 456 789.");
+        return out(["Cancelar"]);
+      }
+      cart.phone = String(text).trim();
+      return say(cartAsk(cart));
+    }
+    if (cart.step === "type") {
+      var ft = fold(text);
+      if (/\b(levant\w*|buscar|retirar|take ?away|passo)\b/.test(ft)) cart.type = "levantamento";
+      else if (/\b(entreg\w*|casa|domicilio)\b/.test(ft)) cart.type = "entrega";
+      else { add("Diga só entrega ou levantamento, por favor."); return out(["Entrega", "Levantamento", "Cancelar"]); }
+      return say(cartAsk(cart));
+    }
+    if (cart.step === "address") {
+      if (String(text).trim().length < 4) { add("Preciso de uma morada um pouco mais completa, com a zona."); return out(["Cancelar"]); }
+      cart.address = String(text).trim().slice(0, 200);
+      return say(cartAsk(cart));
+    }
+    if (cart.step === "confirm") {
+      if (wantsAffirm(text) || /^sim\b/.test(fold(text))) {
+        cart.step = "sending";
+        state.lastIntents = intents;
+        return { messages: [], chips: [], state: state, submit: cartPayload(cart) };
+      }
+      if (wantsChange(text) || wantsNeg(text)) {
+        cart.step = "items";
+        add("Sem problema. Pode acrescentar mais itens, ou escrever \"refazer\" para começar os itens de novo. Quando acabar, diga \"fechar pedido\".");
+        return out(cartChipsItems(cart));
+      }
+      add("Para registar, responda \"Sim, confirmar\". Ou diga \"Alterar\" ou \"Cancelar\".");
+      return out(["Sim, confirmar", "Alterar", "Cancelar"]);
+    }
+    if (cart.step === "sending") {
+      add("Estou a enviar o pedido, um momento.");
+      return out([]);
+    }
+
+    // step === "items"
+    var p = cart.pending;
+    if (p) {
+      var fixed = false;
+      if (!p.variant && p.dish.prices.length > 1) {
+        var v = matchVariant(text, p.dish);
+        if (v) { p.variant = v; fixed = true; }
+      } else if (p.dish.sauce === "choose" && !p.sauce) {
+        var s = matchOption(text, p.dish.sauceOptions);
+        if (s) { p.sauce = s; fixed = true; }
+      }
+      if (fixed) return say(cartAdvance(cart));
+      if (!ctx.topDish) return say(cartAdvance(cart));
+      cart.pending = null; // a different dish: start over with it
+    }
+
+    if (/^(refazer|recomecar|limpar)\b/.test(fold(text))) {
+      cart.items = [];
+      cart.last = null;
+      add("Limpei os itens. O que quer pedir?");
+      return out(cartChipsItems(cart));
+    }
+
+    if (ctx.topDish) {
+      var dish = ctx.topDish.dish;
+      var np = { dish: dish, qty: extractQty(text, dish), variant: null, sauce: null, notes: extractNotes(text) };
+      if (dish.prices.length > 1) np.variant = matchVariant(text, dish);
+      if (dish.sauce === "choose") np.sauce = matchOption(text, dish.sauceOptions);
+      cart.pending = np;
+      return say(cartAdvance(cart));
+    }
+
+    if (FINISH_RE.test(fold(text))) {
+      if (!cart.items.length) { add("Ainda não tenho nenhum item. O que quer pedir?"); return out(cartChipsItems(cart)); }
+      return say(cartAsk(cart));
+    }
+
+    if (cart.last && /^(sem|com|extra|nota)\b/.test(fold(text))) {
+      cart.last.notes = (cart.last.notes ? cart.last.notes + "; " : "") + String(text).trim().slice(0, 100);
+      add("Anotado: " + cart.last.dish.name + ", " + cart.last.notes + ". Mais alguma coisa?");
+      return out(cartChipsItems(cart));
+    }
+
+    // Side questions while ordering
+    var answered = false;
+    if (intents.indexOf("hours") !== -1) { add(hoursReply()); answered = true; }
+    if (intents.indexOf("delivery") !== -1) { add(deliveryReply()); answered = true; }
+    if (intents.indexOf("place") !== -1 && intents.indexOf("delivery") === -1) { add(placeReply()); answered = true; }
+    if (ctx.cat) { add(listCategory(ctx.cat)); answered = true; }
+    else if (intents.indexOf("menu") !== -1) { add(categoriesOverview()); answered = true; }
+    if (answered) {
+      add(cart.items.length ? "Continuamos o pedido. Mais alguma coisa, ou \"fechar pedido\"?" : "Quando quiser, diga o prato que deseja pedir.");
+      return out(cartChipsItems(cart));
+    }
+    add(cart.items.length ? "Não percebi bem. Diga o prato que quer acrescentar, ou \"fechar pedido\" se for tudo." : "Não percebi qual prato. Diga o nome do prato, por exemplo \"2 Chef Burger\".");
+    return out(cartChipsItems(cart));
+  }
+
+  function orderDone(state, order) {
+    state.cart = newCart();
+    state.lastIntents = [];
+    var text = "Pedido registado! O número é " + order.id + ". Total: " + kz(order.total) + ". A equipa já o recebeu e " +
+      (order.type === "entrega" ? "confirma consigo a entrega e o envio." : "avisa quando estiver pronto para levantar no Quarteirão W17.");
+    return { messages: [{ type: "text", text: text }], chips: defaultChips(), state: state };
+  }
+
+  function orderFailed(state, why) {
+    if (state.cart) state.cart.step = "confirm";
+    var text = why
+      ? "Não consegui registar o pedido: " + why
+      : "Não consegui enviar o pedido agora. Tente \"Sim, confirmar\" daqui a pouco, ou ligue para " + PHONE_BIG + ".";
+    return { messages: [{ type: "text", text: text }], chips: ["Sim, confirmar", "Alterar", "Cancelar"], state: state };
+  }
+
   function reply(state, raw) {
     var text = String(raw || "").trim();
     if (!text) return { messages: [], chips: defaultChips(), state: state };
@@ -632,6 +914,7 @@
     if (intents.indexOf("allergen") !== -1 || intents.indexOf("complaint") !== -1 || intents.indexOf("human") !== -1) {
       state.handedOff = true;
       r.active = false;
+      state.cart = newCart();
       var why;
       if (intents.indexOf("allergen") !== -1) {
         why = "Não confirmo alergénios daqui, para não correr riscos com ingredientes. Vou passar a conversa a um atendente, que confirma tudo consigo.";
@@ -644,6 +927,15 @@
       add({ type: "handoff", title: "Atendente humano", text: "A conversa foi passada a um colega. Responde daqui a pouco." });
       state.lastIntents = intents;
       return { messages: messages, chips: ["Ementa", "Horário", "Fazer pedido"], state: state };
+    }
+
+    // Order cart: takes over while active, or starts on an order request
+    if (!state.cart) state.cart = newCart();
+    var reserveNow = intents.indexOf("reserve") !== -1;
+    var startCart = !state.cart.active && !reserveNow && !r.active &&
+      (intents.indexOf("order") !== -1 || looksLikeOrderOfDish(text, topDish));
+    if (state.cart.active || startCart) {
+      return cartReply(state, text, { intents: intents, cat: cat, topDish: topDish, startCart: startCart });
     }
 
     // Reservation flow memory
@@ -717,7 +1009,7 @@
     if (intents.indexOf("halal") !== -1) add("Sim, a carta é 100% halal.");
 
     if (topDish && (intents.indexOf("price") !== -1 || intents.indexOf("menu") !== -1 || looksLikeOrderOfDish(text, topDish) || topDish.score >= 0.85)) {
-      add(dishLine(topDish.dish) + (topDish.cat.id === "pizzas" ? " A equipa confirma o tamanho." : ""));
+      add(dishLine(topDish.dish) + "");
       answeredMenu = true;
       chips = ["Fazer pedido", "Ver " + topDish.cat.title, "Reservar mesa"];
     } else if (cat && (intents.indexOf("menu") !== -1 || intents.indexOf("price") !== -1 || (!intents.length && !r.active) || hasAny(toks, CAT_ALIASES[cat.id] || []))) {
@@ -758,7 +1050,7 @@
       var st = openStatus();
       add("Olá. Sou o assistente do Seu Restaurante, no Kilamba. " +
         (st.isOpen ? "Estamos abertos até às " + st.closeLabel + " hoje. " : "") +
-        "Posso ajudar com a ementa, os preços, o horário, a entrega e as reservas. Para pedir, envio-lhe o link do site.");
+        "Posso ajudar com a ementa, os preços, o horário, a entrega e as reservas. Para pedir, é só dizer o que quer.");
       chips = defaultChips();
     }
 
@@ -809,7 +1101,7 @@
     var st = openStatus();
     var text = "Olá, bem-vindo ao Seu Restaurante, no Quarteirão W17 do Kilamba. " +
       (st.isOpen ? "Estamos abertos até às " + st.closeLabel + ". " : "Hoje o horário vai até às " + st.closeLabel + ". ") +
-      "Posso ajudar com a ementa, os preços, o horário, a entrega e as reservas. Para pedir, envio o link do site."
+      "Posso ajudar com a ementa, os preços, o horário, a entrega e as reservas. Para pedir, é só dizer o que quer."
     return {
       messages: [{ type: "text", text: text }],
       chips: defaultChips(),
@@ -827,6 +1119,8 @@
     kz: kz,
     now: now,
     openStatus: openStatus,
-    formatDate: formatDate
+    formatDate: formatDate,
+    orderDone: orderDone,
+    orderFailed: orderFailed
   };
 })(window);
