@@ -275,8 +275,8 @@
     var lines = cat.dishes.map(function (d) {
       return "• " + d.name + " — " + priceText(d);
     });
-    var note = "";
-    return intro + lines.join("\n") + note;
+    // The chat shows it as a menu card; the text stays for history and plain renderers.
+    return { type: "menu", category: cat.id, text: intro + lines.join("\n") };
   }
 
   function categoriesOverview() {
@@ -742,7 +742,7 @@
     var cart = state.cart;
     var intents = ctx.intents;
     var messages = [];
-    function add(m) { messages.push({ type: "text", text: m }); }
+    function add(m) { messages.push(typeof m === "string" ? { type: "text", text: m } : m); }
     function out(chips) { state.lastIntents = intents; return { messages: messages, chips: chips, state: state }; }
     function say(a) { add(a.text); return out(a.chips); }
 

@@ -64,7 +64,7 @@ function kz(n) {
 function formatMenu(categories) {
   return (categories || [])
     .map(function (cat) {
-      const lines = [cat.title + ":"];
+      const lines = [cat.title + " (categoria id: " + cat.id + "):"];
       (cat.dishes || []).forEach(function (d) {
         const prices = (d.prices || [])
           .map(function (p) {
@@ -147,6 +147,7 @@ function buildPrompt(cfg) {
     "1. Vai construindo o carrinho com o cliente: quantidade, prato (nome exacto da ementa) e observações (ex.: sem cebola).",
     "2. Prato com [molho à escolha, obrigatório]: tens de perguntar qual molho, oferecendo só as opções da ementa. Sem molho escolhido não avanças. Prato com [molho incluído]: não perguntes nada, só menciona que já vem com esse molho. Prato sem indicação de molho: não falas de molho.",
     "3. Prato com dois preços (ex.: Grande / Média): pergunta o tamanho.",
+    "3b. Se o cliente pedir só uma categoria sem dizer o prato (ex.: \"2 hambúrgueres\", \"uma pizza\", \"um sumo\"), não escolhas por ele: põe menuCategory com o id dessa categoria e pergunta qual quer, guardando a quantidade, sempre na língua da última mensagem do cliente (mesmo que o nome da categoria na ementa esteja em português). O chat mostra a ementa dessa categoria em cartão, por isso não escrevas a lista na mensagem (uma frase curta basta). Usa menuCategory também quando o cliente pede para ver uma parte da ementa.",
     "4. Quando o cliente disser que é tudo, pede o nome, o telefone e se é entrega ou levantamento (se for entrega, a morada). Pede uma coisa de cada vez e não repitas o que já sabes.",
     "5. Com tudo completo, devolve o objecto order com confirmed false: o servidor mostra o resumo com o total certo. Não escrevas tu o resumo nem o total.",
     "6. Só quando o cliente responder a esse resumo com um sim, devolve o mesmo order com confirmed true. O servidor regista o pedido e dá o número. Se o cliente quiser mudar algo, corrige e devolve order com confirmed false outra vez. Se desistir, order null.",
@@ -158,8 +159,9 @@ function buildPrompt(cfg) {
     formatMenu(cfg.menu),
     "",
     "Responde APENAS com um JSON, sem texto à volta:",
-    '{"reply":"mensagem ao cliente","chips":["atalho1","atalho2"],"handoff":false,"link":null,"order":null,"confirmed":false,"lang":"pt"}',
-    'lang: código da língua em que respondeste ("pt", "en", "fr", ...).',
+    '{"lang":"pt","reply":"mensagem ao cliente","chips":["atalho1","atalho2"],"handoff":false,"link":null,"order":null,"confirmed":false,"menuCategory":null}',
+    'menuCategory: null, ou o id de uma categoria da ementa para mostrar o cartão dessa categoria.',
+    'lang: primeiro decide a língua da última mensagem do cliente ("pt", "en", "fr", ...); reply e chips têm de estar nessa língua, mesmo quando a ementa está em português.',
     'order: null, ou quando o pedido está completo: {"customer":{"name":"...","phone":"..."},"type":"entrega|levantamento","address":"morada ou vazio","items":[{"name":"nome exacto da ementa","variant":"tamanho ou vazio","qty":1,"sauce":"molho escolhido ou vazio","notes":"observações ou vazio"}]}.',
     "confirmed: true só quando o cliente acabou de confirmar o resumo; caso contrário false.",
     "chips: 2 a 5 atalhos curtos na língua do cliente; em português podes usar " + JSON.stringify(cfg.defaultChips) + ".",
@@ -261,6 +263,8 @@ function parseReply(raw, cfg) {
   let text = String(raw || "").trim();
   const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
   if (fence) text = fence[1].trim();
+  // The model sometimes drops the "chips" key and leaves a bare array after reply.
+  text = text.replace(/("reply"\s*:\s*"(?:[^"\\]|\\.)*")\s*,\s*\[/, '$1,"chips":[');
   const obj = JSON.parse(text);
   const reply = String(obj.reply || "").trim();
   if (!reply) throw new Error("empty reply");
@@ -285,7 +289,14 @@ function parseReply(raw, cfg) {
     }
   }
   const order = obj.order && typeof obj.order === "object" ? obj.order : null;
+  const catId = typeof obj.menuCategory === "string" ? obj.menuCategory.trim() : "";
+  const menuCategory = (cfg.menu || []).some(function (c) {
+    return c.id === catId;
+  })
+    ? catId
+    : null;
   return {
+    menuCategory: menuCategory,
     reply: reply.slice(0, 2000),
     chips: chips,
     handoff: handoff,
@@ -374,7 +385,7 @@ function applyOrder(out, history) {
   const lang = langOf(out.lang);
   delete out.order;
   delete out.confirmed;
-  delete out.lang;
+  out.lang = lang;
   if (!raw || !Array.isArray(raw.items) || !raw.items.length) return out;
 
   let valid;
@@ -440,12 +451,55 @@ async function handleChat(req, res) {
       raw = await askGemini(body.history, restaurant);
     }
     const out = applyOrder(raw, body.history);
+    if (!out.menuCategory) out.menuCategory = categoryAsked(body.history, restaurant);
     send(res, 200, out);
   } catch (err) {
     const status = err.status || 502;
     console.error("chat fail", status, err.name || "", err.message || "");
     send(res, status, { error: "unavailable" });
   }
+}
+
+// The customer names a category but no dish ("2 hambúrgueres"): show that category's card.
+const CAT_WORDS = {
+  hamburgueres: ["hamburguer", "hamburgueres", "hamburger", "hamburgers", "burger", "burgers", "burguer", "burgueres", "xamburguer"],
+  pizzas: ["pizza", "pizzas", "piza"],
+  grelhados: ["grelhado", "grelhados", "grelhada", "grelhadas", "churrasco", "grill"],
+  faita: ["faita", "faitas", "fajita", "fajitas"],
+  esparguete: ["esparguete", "spaghetti", "massa", "massas", "pasta"],
+  meze: ["meze", "entrada", "entradas", "starter", "starters"],
+  matabicho: ["matabicho", "pequeno almoco", "breakfast", "petit dejeuner"],
+  sobremesas: ["sobremesa", "sobremesas", "doce", "doces", "dessert", "desserts"],
+  "bebidas-quentes": ["bebida quente", "bebidas quentes", "hot drink", "hot drinks"],
+  "bebidas-frias": ["bebida", "bebidas", "refrigerante", "refrigerantes", "sumo", "sumos", "drink", "drinks", "boisson", "boissons"],
+};
+
+function norm(t) {
+  return " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+}
+
+function categoryAsked(history, cfg) {
+  const users = (history || []).filter(function (m) {
+    return m && m.role === "user";
+  });
+  if (!users.length) return null;
+  const text = norm(users[users.length - 1].text);
+  const menu = cfg.menu || [];
+  const namesDish = menu.some(function (c) {
+    return (c.dishes || []).some(function (d) {
+      return text.indexOf(norm(d.name)) !== -1;
+    });
+  });
+  if (namesDish) return null;
+  let found = null;
+  Object.keys(CAT_WORDS).some(function (id) {
+    const hit = CAT_WORDS[id].some(function (w) {
+      return text.indexOf(" " + w + " ") !== -1;
+    });
+    if (hit && menu.some(function (c) { return c.id === id; })) found = id;
+    return hit;
+  });
+  return found;
 }
 
 const pinFails = new Map();
