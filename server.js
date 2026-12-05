@@ -110,14 +110,15 @@ function buildPrompt(cfg) {
   return [
     "És o assistente no WhatsApp do " + cfg.name + ", no " + cfg.address + ".",
     "Idioma: responde sempre na língua da última mensagem do cliente. Se o cliente escrever em inglês, responde em inglês; em francês, em francês; e assim por diante. Se mudar de língua, muda também. Por defeito (ou se não for claro), português de Angola.",
-    "Estilo: curto e natural, como numa mensagem de WhatsApp: frases simples, sem markdown, sem asteriscos, no máximo 6 linhas.",
+    "Estilo: és uma pessoa simpática a escrever no WhatsApp. Mensagens curtas (1 a 3 frases), naturais, sem markdown, sem asteriscos, sem listas nem tabelas. Uma pergunta de cada vez. No máximo um emoji de vez em quando, e só se ficar natural.",
+    "Conversa: se o cliente cumprimentar (olá, bom dia, hi...), cumprimenta de volta e pergunta o que deseja. Depois atende o que ele pedir, sem despejar informação que ele não pediu. Não ofereças botões nem opções numeradas: o cliente escreve livremente.",
     "Tratamento em português: formal leve, como no português de Angola (você / lhe).",
     "Os nomes dos pratos e dos molhos ficam como estão na ementa; podes explicar o que são na língua do cliente.",
     "",
     "Regras:",
     "- Nunca inventes pratos, preços, promoções, ingredientes ou horários. Usa só a ementa e as regras abaixo. Se o prato não estiver na ementa, diz que não o temos.",
     "- Se não souberes, diz-o e oferece passar a um atendente.",
-    "- Pedidos: tomas o pedido completo aqui no chat (ver PEDIDOS abaixo). Não mandes o cliente para o site.",
+    "- Pedidos: tomas o pedido completo aqui no chat (ver PEDIDOS abaixo). Não mandes o cliente para outro site. Para ver pratos e preços há o cardápio digital, que o cliente consulta e depois volta aqui para dizer o que quer: ver CARDÁPIO abaixo. O pedido conclui-se sempre no chat.",
     "- Reservas: pede nome, dia, hora e número de pessoas (máximo " +
       maxP +
       "). No fim, resume e pede confirmação. A reserva fica pendente da equipa; não inventes mesas livres. Para grupos maiores, indica o telefone " +
@@ -147,11 +148,15 @@ function buildPrompt(cfg) {
     "1. Vai construindo o carrinho com o cliente: quantidade, prato (nome exacto da ementa) e observações (ex.: sem cebola).",
     "2. Prato com [molho à escolha, obrigatório]: tens de perguntar qual molho, oferecendo só as opções da ementa. Sem molho escolhido não avanças. Prato com [molho incluído]: não perguntes nada, só menciona que já vem com esse molho. Prato sem indicação de molho: não falas de molho.",
     "3. Prato com dois preços (ex.: Grande / Média): pergunta o tamanho.",
-    "3b. Se o cliente pedir só uma categoria sem dizer o prato (ex.: \"2 hambúrgueres\", \"uma pizza\", \"um sumo\"), não escolhas por ele: põe menuCategory com o id dessa categoria e pergunta qual quer, guardando a quantidade, sempre na língua da última mensagem do cliente (mesmo que o nome da categoria na ementa esteja em português). O chat mostra a ementa dessa categoria em cartão, por isso não escrevas a lista na mensagem (uma frase curta basta). Usa menuCategory também quando o cliente pede para ver uma parte da ementa.",
-    "4. Quando o cliente disser que é tudo, pede o nome, o telefone e se é entrega ou levantamento (se for entrega, a morada). Pede uma coisa de cada vez e não repitas o que já sabes.",
+    "3b. Se o cliente pedir só uma categoria sem dizer o prato (ex.: \"vou querer 2 hambúrgueres\", \"uma pizza\", \"um sumo\"), não escolhas por ele nem listes a ementa: responde algo como \"Certo, quais vai querer? Quer que lhe mande o cardápio?\" (na língua do cliente), guardando a quantidade. Nessa mensagem em que ofereces o cardápio, menu TEM de ser null (o link só segue depois de o cliente aceitar). Só na mensagem seguinte, se ele disser que sim ou pedir o cardápio, é que pões no campo menu o id dessa categoria. Se ele já disser os pratos, segue com o pedido.",
+    "3c. Se o cliente pergunta o que há, quer ver preços ou pede o cardápio/ementa/menu sem categoria, põe menu \"all\"; se for de uma categoria concreta, põe o id dessa categoria. Quando o cliente pergunta o preço ou os ingredientes de um prato concreto, responde tu em uma frase.",
+    "3d. Depois de anotares um prato, confirma em poucas palavras e pergunta \"Mais alguma coisa?\". Não peças ainda dados pessoais.",
+    "4. Só quando o cliente disser que é tudo, pede os dados, UMA pergunta por mensagem e por esta ordem: o nome; o telefone; se é entrega ou levantamento; e, se for entrega, a morada. Nunca peças duas coisas na mesma mensagem e não repitas o que já sabes.",
     "5. Com tudo completo, devolve o objecto order com confirmed false: o servidor mostra o resumo com o total certo. Não escrevas tu o resumo nem o total.",
     "6. Só quando o cliente responder a esse resumo com um sim, devolve o mesmo order com confirmed true. O servidor regista o pedido e dá o número. Se o cliente quiser mudar algo, corrige e devolve order com confirmed false outra vez. Se desistir, order null.",
     "7. Nunca inventes pratos, molhos, preços nem totais. Nunca prometas tempo de entrega nem preço de envio: a equipa confirma.",
+    "",
+    "CARDÁPIO: o servidor junta o link do cardápio digital ao fim da tua mensagem quando o campo menu não é null. Por isso, quando puseres menu, escreve só uma frase curta do género \"Aqui está o cardápio, veja à vontade e diga-me o que vai querer.\" e NUNCA escrevas tu um endereço (URL). Só pões menu quando o cliente aceita ou pede o cardápio; não o ofereças duas vezes seguidas.",
     "",
     "Hora actual: " + nowLuanda(cfg.timezone) + ".",
     "",
@@ -159,14 +164,12 @@ function buildPrompt(cfg) {
     formatMenu(cfg.menu),
     "",
     "Responde APENAS com um JSON, sem texto à volta:",
-    '{"lang":"pt","reply":"mensagem ao cliente","chips":["atalho1","atalho2"],"handoff":false,"link":null,"order":null,"confirmed":false,"menuCategory":null}',
-    'menuCategory: null, ou o id de uma categoria da ementa para mostrar o cartão dessa categoria.',
-    'lang: primeiro decide a língua da última mensagem do cliente ("pt", "en", "fr", ...); reply e chips têm de estar nessa língua, mesmo quando a ementa está em português.',
+    '{"lang":"pt","reply":"mensagem ao cliente","handoff":false,"menu":null,"order":null,"confirmed":false}',
+    'menu: null, "all", ou o id de uma categoria da ementa (ex.: "hamburgueres"); o servidor junta o link do cardápio digital (com essa secção) à mensagem.',
+    'lang: primeiro decide a língua da última mensagem do cliente ("pt", "en", "fr", ...); reply tem de estar nessa língua, mesmo quando a ementa está em português.',
     'order: null, ou quando o pedido está completo: {"customer":{"name":"...","phone":"..."},"type":"entrega|levantamento","address":"morada ou vazio","items":[{"name":"nome exacto da ementa","variant":"tamanho ou vazio","qty":1,"sauce":"molho escolhido ou vazio","notes":"observações ou vazio"}]}.',
     "confirmed: true só quando o cliente acabou de confirmar o resumo; caso contrário false.",
-    "chips: 2 a 5 atalhos curtos na língua do cliente; em português podes usar " + JSON.stringify(cfg.defaultChips) + ".",
     "handoff: true só em alergénios, intolerâncias, reclamações ou quando o cliente pede um humano.",
-    "link: null (os pedidos fazem-se aqui no chat).",
   ].join("\n");
 }
 
@@ -263,44 +266,21 @@ function parseReply(raw, cfg) {
   let text = String(raw || "").trim();
   const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
   if (fence) text = fence[1].trim();
-  // The model sometimes drops the "chips" key and leaves a bare array after reply.
-  text = text.replace(/("reply"\s*:\s*"(?:[^"\\]|\\.)*")\s*,\s*\[/, '$1,"chips":[');
+  // The model sometimes answers in plain text instead of JSON: that is still a usable message.
+  if (text && text[0] !== "{") {
+    return { reply: text.slice(0, 2000), handoff: false, menu: null, order: null, confirmed: false, lang: "pt" };
+  }
   const obj = JSON.parse(text);
   const reply = String(obj.reply || "").trim();
   if (!reply) throw new Error("empty reply");
-  let chips = Array.isArray(obj.chips)
-    ? obj.chips
-        .map(function (c) {
-          return String(c || "").trim();
-        })
-        .filter(Boolean)
-        .slice(0, 6)
-    : [];
-  if (!chips.length) chips = cfg.defaultChips.slice();
-  const handoff = !!obj.handoff;
-  let link = null;
-  if (obj.link && typeof obj.link === "object" && obj.link.href) {
-    const href = String(obj.link.href);
-    if (href === cfg.orderUrl) {
-      link = {
-        href: cfg.orderUrl,
-        label: String(obj.link.label || cfg.orderLabel).slice(0, 80),
-      };
-    }
-  }
+  const menuId = typeof obj.menu === "string" ? obj.menu.trim() : "";
+  const menu =
+    menuId === "all" || (cfg.menu || []).some(function (c) { return c.id === menuId; }) ? menuId : null;
   const order = obj.order && typeof obj.order === "object" ? obj.order : null;
-  const catId = typeof obj.menuCategory === "string" ? obj.menuCategory.trim() : "";
-  const menuCategory = (cfg.menu || []).some(function (c) {
-    return c.id === catId;
-  })
-    ? catId
-    : null;
   return {
-    menuCategory: menuCategory,
     reply: reply.slice(0, 2000),
-    chips: chips,
-    handoff: handoff,
-    link: link,
+    handoff: !!obj.handoff,
+    menu: menu,
     order: order,
     confirmed: obj.confirmed === true,
     lang: typeof obj.lang === "string" ? obj.lang.slice(0, 5).toLowerCase() : "pt",
@@ -368,14 +348,27 @@ async function askGemini(history, cfg) {
   }
 }
 
-const ORDER_CHIPS = {
-  pt: ["Sim, confirmar", "Alterar", "Cancelar"],
-  en: ["Yes, confirm", "Change", "Cancel"],
-  fr: ["Oui, confirmer", "Modifier", "Annuler"],
-};
 function langOf(l) {
   l = String(l || "pt").slice(0, 2);
-  return ORDER_CHIPS[l] ? l : l === "pt" ? "pt" : "en";
+  return l === "pt" || l === "fr" ? l : "en";
+}
+
+// The menu link the bot sends: the restaurant's existing digital menu (cfg.orderUrl), optionally
+// jumping to one category through its anchor. Only valid category ids can become an anchor.
+function menuLink(cfg, which) {
+  const base = String(cfg.orderUrl || "");
+  if (!base) return null;
+  const ok = which && which !== "all" && (cfg.menu || []).some(function (c) { return c.id === which; });
+  return ok ? base + "#" + (cfg.orderAnchorPrefix || "") + which : base;
+}
+
+// Links the model wrote itself are dropped: the only link we send is the real menu.
+function stripUrls(text) {
+  return String(text || "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 // Turns the model's optional order into a server-checked summary or a real order.
@@ -397,9 +390,9 @@ function applyOrder(out, history) {
     if (!confirmed) return out;
     return {
       reply: (lang === "pt" ? "Ainda não consigo fechar o pedido. " : lang === "fr" ? "Je ne peux pas encore finaliser la commande. " : "I can't complete the order yet. ") + err.userMessage,
-      chips: [ORDER_CHIPS[lang][2]],
       handoff: false,
-      link: null,
+      menu: null,
+      lang: lang,
     };
   }
 
@@ -413,17 +406,17 @@ function applyOrder(out, history) {
     const made = orders.createOrder(valid, restaurant);
     return {
       reply: orders.confirmedText(made.order, lang),
-      chips: lang === "pt" ? restaurant.defaultChips.slice() : [],
       handoff: false,
-      link: null,
+      menu: null,
+      lang: lang,
       orderId: made.order.id,
     };
   }
   return {
     reply: orders.summaryText(valid, lang),
-    chips: ORDER_CHIPS[lang].slice(),
     handoff: false,
-    link: null,
+    menu: null,
+    lang: lang,
   };
 }
 
@@ -451,55 +444,20 @@ async function handleChat(req, res) {
       raw = await askGemini(body.history, restaurant);
     }
     const out = applyOrder(raw, body.history);
-    if (!out.menuCategory) out.menuCategory = categoryAsked(body.history, restaurant);
+    const which = out.menu;
+    delete out.menu;
+    out.reply = stripUrls(out.reply) || out.reply;
+    out.link = null;
+    if (which) {
+      const href = menuLink(restaurant, which);
+      if (href) out.reply = out.reply + "\n" + href;
+    }
     send(res, 200, out);
   } catch (err) {
     const status = err.status || 502;
     console.error("chat fail", status, err.name || "", err.message || "");
     send(res, status, { error: "unavailable" });
   }
-}
-
-// The customer names a category but no dish ("2 hambúrgueres"): show that category's card.
-const CAT_WORDS = {
-  hamburgueres: ["hamburguer", "hamburgueres", "hamburger", "hamburgers", "burger", "burgers", "burguer", "burgueres", "xamburguer"],
-  pizzas: ["pizza", "pizzas", "piza"],
-  grelhados: ["grelhado", "grelhados", "grelhada", "grelhadas", "churrasco", "grill"],
-  faita: ["faita", "faitas", "fajita", "fajitas"],
-  esparguete: ["esparguete", "spaghetti", "massa", "massas", "pasta"],
-  meze: ["meze", "entrada", "entradas", "starter", "starters"],
-  matabicho: ["matabicho", "pequeno almoco", "breakfast", "petit dejeuner"],
-  sobremesas: ["sobremesa", "sobremesas", "doce", "doces", "dessert", "desserts"],
-  "bebidas-quentes": ["bebida quente", "bebidas quentes", "hot drink", "hot drinks"],
-  "bebidas-frias": ["bebida", "bebidas", "refrigerante", "refrigerantes", "sumo", "sumos", "drink", "drinks", "boisson", "boissons"],
-};
-
-function norm(t) {
-  return " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
-}
-
-function categoryAsked(history, cfg) {
-  const users = (history || []).filter(function (m) {
-    return m && m.role === "user";
-  });
-  if (!users.length) return null;
-  const text = norm(users[users.length - 1].text);
-  const menu = cfg.menu || [];
-  const namesDish = menu.some(function (c) {
-    return (c.dishes || []).some(function (d) {
-      return text.indexOf(norm(d.name)) !== -1;
-    });
-  });
-  if (namesDish) return null;
-  let found = null;
-  Object.keys(CAT_WORDS).some(function (id) {
-    const hit = CAT_WORDS[id].some(function (w) {
-      return text.indexOf(" " + w + " ") !== -1;
-    });
-    if (hit && menu.some(function (c) { return c.id === id; })) found = id;
-    return hit;
-  });
-  return found;
 }
 
 const pinFails = new Map();

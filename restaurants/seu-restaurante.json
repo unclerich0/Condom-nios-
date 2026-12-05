@@ -7,6 +7,7 @@
   "locale": "pt-AO",
   "orderUrl": "https://chef-burger-kilamba.onrender.com/ementa.html",
   "orderLabel": "Abrir a ementa para pedir",
+  "orderAnchorPrefix": "livro-",
   "menuFile": "menu.js",
   "hours": {
     "open": "08h00",
@@ -19,6 +20,5 @@
   "reservations": {
     "maxPeople": 12
   },
-  "delivery": "Entregamos e também pode vir buscar ao Quarteirão W17, na Centralidade do Kilamba. O cliente indica a zona e a morada; a equipa confirma se chega aí e quanto custa o envio.",
-  "defaultChips": ["Ementa", "Horário", "Entrega", "Reservar mesa", "Fazer pedido"]
+  "delivery": "Entregamos e também pode vir buscar ao Quarteirão W17, na Centralidade do Kilamba. O cliente indica a zona e a morada; a equipa confirma se chega aí e quanto custa o envio."
 }

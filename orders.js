@@ -260,28 +260,31 @@ function setStatus(id, status) {
 
 const TEXT = {
   pt: {
-    sauce: "molho: ", included: "já vem com ", note: "nota: ",
-    title: "Resumo do pedido:", name: "Nome: ", tel: " · Tel: ",
-    delivery: "Entrega em: ", pickup: "Levantamento no restaurante",
-    total: "Total: ", noFee: " (sem o envio, que a equipa confirma)", ask: "Confirma?",
+    sauce: "molho ", included: "com ",
+    intro: "O seu pedido ficou assim, ", marker: "O seu pedido ficou assim",
+    delivery: "Entrega em ", pickup: "Vem levantar ao restaurante.", contact: "Contacto: ",
+    total: "Total: ", noFee: " (sem o envio, que a equipa confirma)",
+    ask: "Está tudo certo? Posso registar o pedido?",
     done: "Pedido registado! O número é ", team: ". A equipa já o recebeu e ",
     doneDelivery: "confirma consigo a entrega e o envio.",
     donePickup: "avisa quando estiver pronto para levantar no Quarteirão W17.",
   },
   en: {
-    sauce: "sauce: ", included: "comes with ", note: "note: ",
-    title: "Order summary:", name: "Name: ", tel: " · Phone: ",
-    delivery: "Delivery to: ", pickup: "Pickup at the restaurant",
-    total: "Total: ", noFee: " (delivery fee not included, the team will confirm it)", ask: "Shall I confirm it?",
+    sauce: "sauce: ", included: "with ",
+    intro: "This is your order, ", marker: "This is your order",
+    delivery: "Delivery to ", pickup: "You will pick it up at the restaurant.", contact: "Contact: ",
+    total: "Total: ", noFee: " (delivery fee not included, the team will confirm it)",
+    ask: "Is everything right? Shall I place the order?",
     done: "Order placed! Your number is ", team: ". The team has it and ",
     doneDelivery: "will confirm the delivery and fee with you.",
     donePickup: "will let you know when it is ready for pickup at Quarteirão W17.",
   },
   fr: {
-    sauce: "sauce : ", included: "servi avec ", note: "note : ",
-    title: "Récapitulatif de la commande :", name: "Nom : ", tel: " · Tél : ",
-    delivery: "Livraison à : ", pickup: "À emporter au restaurant",
-    total: "Total : ", noFee: " (hors frais de livraison, confirmés par l'équipe)", ask: "Je confirme ?",
+    sauce: "sauce ", included: "avec ",
+    intro: "Voici votre commande, ", marker: "Voici votre commande",
+    delivery: "Livraison à ", pickup: "Vous venez la chercher au restaurant.", contact: "Contact : ",
+    total: "Total : ", noFee: " (hors frais de livraison, confirmés par l'équipe)",
+    ask: "Tout est bon ? Je valide la commande ?",
     done: "Commande enregistrée ! Votre numéro est ", team: ". L'équipe l'a reçue et ",
     doneDelivery: "vous confirmera la livraison et les frais.",
     donePickup: "vous préviendra quand elle sera prête au Quarteirão W17.",
@@ -292,32 +295,37 @@ function T(lang) {
 }
 
 function describeItem(i, t) {
-  let line = i.qty + "x " + i.name;
-  if (i.variant) line += " (" + i.variant + ")";
-  if (i.sauceType === "choose") line += ", " + t.sauce + i.sauce;
-  else if (i.sauceType === "included") line += ", " + t.included + i.sauce;
-  if (i.notes) line += ", " + t.note + i.notes;
-  return line + " — " + kz(i.unitPrice * i.qty);
+  const bits = [];
+  if (i.variant) bits.push(i.variant);
+  if (i.sauceType === "choose") bits.push(t.sauce + i.sauce);
+  else if (i.sauceType === "included") bits.push(t.included + i.sauce);
+  if (i.notes) bits.push(i.notes);
+  return i.qty + "x " + i.name + (bits.length ? " (" + bits.join(", ") + ")" : "") + " — " + kz(i.unitPrice * i.qty);
 }
 
+// Reads like a WhatsApp message: items, total, where it goes, then a plain question.
 function summaryText(v, lang) {
   const t = T(lang);
-  const lines = [t.title];
-  v.items.forEach(function (i) {
-    lines.push(describeItem(i, t));
+  const items = v.items.map(function (i) {
+    return describeItem(i, t);
   });
-  lines.push(t.name + v.customer.name + t.tel + v.customer.phone);
-  lines.push(v.type === "entrega" ? t.delivery + v.address : t.pickup);
-  lines.push(t.total + kz(v.total) + (v.type === "entrega" ? t.noFee : ""));
-  lines.push(t.ask);
-  return lines.join("\n");
+  const where = v.type === "entrega" ? t.delivery + v.address + "." : t.pickup;
+  return [
+    t.intro + v.customer.name + ":",
+    "",
+    items.join("\n"),
+    "",
+    t.total + kz(v.total) + (v.type === "entrega" ? t.noFee : "") + ".",
+    where + " " + t.contact + v.customer.phone + ".",
+    t.ask,
+  ].join("\n");
 }
 
 // True when a previous bot message is the server-written order summary, in any language.
 function isSummary(text) {
   const f = fold(text || "");
   return Object.keys(TEXT).some(function (k) {
-    return f.indexOf(fold(TEXT[k].title)) === 0;
+    return f.indexOf(fold(TEXT[k].marker)) === 0;
   });
 }
 

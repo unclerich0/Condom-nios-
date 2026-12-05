@@ -2,7 +2,6 @@
   "use strict";
 
   var thread = document.getElementById("thread");
-  var chipsEl = document.getElementById("chips");
   var form = document.getElementById("composer");
   var input = document.getElementById("input");
   var sendBtn = document.getElementById("send");
@@ -32,8 +31,15 @@
       .replace(/"/g, "&quot;");
   }
 
+  // Plain text with line breaks; web addresses become tappable links, like in WhatsApp.
   function linkify(text) {
-    return escapeHtml(text).replace(/\n/g, "<br>");
+    return escapeHtml(text)
+      .replace(/https?:\/\/[^\s<]+/g, function (url) {
+        var tail = (url.match(/[.,;:!?)]+$/) || [""])[0];
+        var href = url.slice(0, url.length - tail.length);
+        return '<a href="' + href + '" target="_blank" rel="noopener">' + href + "</a>" + tail;
+      })
+      .replace(/\n/g, "<br>");
   }
 
   function scrollBottom(smooth) {
@@ -50,52 +56,7 @@
     el.appendChild(m);
   }
 
-  function priceLabel(d) {
-    return (d.prices || []).map(function (p) {
-      var t = Number(p.kz).toLocaleString("pt-PT").replace(/\u00a0|\s/g, ".") + " Kz";
-      return p.v ? p.v + " " + t : t;
-    }).join(" · ");
-  }
-
-  // A category of the menu as a card; tapping a dish sends its name.
-  function renderMenuCard(id, lang) {
-    var L = { en: ["With", "Sauce of your choice"], fr: ["Avec", "Sauce au choix"] }[lang] || ["Com", "Molho à escolha"];
-    var cat = (window.MENU || []).filter(function (c) { return c.id === id; })[0];
-    if (!cat) return;
-    var row = document.createElement("div");
-    row.className = "row row--in";
-    var card = document.createElement("section");
-    card.className = "menu-card";
-    card.setAttribute("aria-label", cat.title);
-    var head = '<header class="menu-card__head"><h3>' + escapeHtml(cat.title) + "</h3>" +
-      (cat.intro ? "<p>" + escapeHtml(cat.intro) + "</p>" : "") + "</header>";
-    card.innerHTML = head + '<ul class="menu-card__list"></ul>';
-    var list = card.querySelector("ul");
-    cat.dishes.forEach(function (d, i) {
-      var li = document.createElement("li");
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "menu-card__dish";
-      b.style.animationDelay = Math.min(i * 28, 320) + "ms";
-      var extra = d.sauce === "included" ? L[0] + " " + d.sauceName
-        : d.sauce === "choose" ? L[1] : (d.desc || "");
-      b.innerHTML = '<span class="menu-card__name">' + escapeHtml(d.name) + "</span>" +
-        '<span class="menu-card__price">' + escapeHtml(priceLabel(d)) + "</span>" +
-        (extra ? '<span class="menu-card__extra">' + escapeHtml(extra) + "</span>" : "");
-      b.addEventListener("click", function () { sendUser(d.name); });
-      li.appendChild(b);
-      list.appendChild(li);
-    });
-    row.appendChild(card);
-    thread.appendChild(row);
-    scrollBottom(true);
-  }
-
   function renderMessage(msg, who, time) {
-    if (msg.type === "menu") {
-      renderMenuCard(msg.category, msg.lang);
-      return;
-    }
     if (msg.type === "handoff") {
       var box = document.createElement("aside");
       box.className = "handoff";
@@ -122,22 +83,6 @@
     row.appendChild(bubble);
     thread.appendChild(row);
     scrollBottom(true);
-  }
-
-  function setChips(items) {
-    chipsEl.innerHTML = "";
-    (items || []).forEach(function (label, i) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "chip";
-      b.setAttribute("role", "listitem");
-      b.textContent = label;
-      b.style.animationDelay = (i * 30) + "ms";
-      b.addEventListener("click", function () {
-        sendUser(label);
-      });
-      chipsEl.appendChild(b);
-    });
   }
 
   function setStatus(text) {
@@ -188,7 +133,6 @@
     if (!data || !data.reply) throw new Error("empty");
     var messages = [{ type: "text", text: data.reply }];
     if (data.link && data.link.href) messages[0].link = data.link;
-    if (data.menuCategory) messages.push({ type: "menu", category: data.menuCategory, lang: data.lang });
     if (data.handoff) {
       messages.push({
         type: "handoff",
@@ -198,7 +142,6 @@
     }
     return {
       messages: messages,
-      chips: (data.chips && data.chips.length) ? data.chips : Agent.defaultChips(),
       state: state
     };
   }
@@ -267,7 +210,6 @@
       renderMessage(msgs[i], "in");
       if (i < msgs.length - 1) await wait(window.__SHOT__ ? 0 : 180);
     }
-    setChips(result.chips);
     busy = false;
     if (q.length) {
       var next = q.shift();
@@ -285,7 +227,6 @@
     input.value = "";
     sendBtn.disabled = true;
     renderMessage({ type: "text", text: value }, "out");
-    setChips([]);
     playReply(value);
   }
 
@@ -318,7 +259,6 @@
       renderMessage(m, "in");
       if (m && m.text) remember("assistant", m.text);
     });
-    setChips(w.chips);
     setStatus("online");
     setClock();
     input.focus({ preventScroll: true });
@@ -353,7 +293,6 @@
       var result = Agent.reply(state, line);
       state = result.state;
       (result.messages || []).forEach(function (m) { renderMessage(m, "in"); });
-      setChips(result.chips);
     });
     setStatus("online");
     setClock();
