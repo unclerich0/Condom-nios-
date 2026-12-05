@@ -109,8 +109,10 @@ function buildPrompt(cfg) {
   const maxP = (cfg.reservations && cfg.reservations.maxPeople) || 12;
   return [
     "És o assistente no WhatsApp do " + cfg.name + ", no " + cfg.address + ".",
-    "Respondes em português de Angola, curto e natural, como numa mensagem de WhatsApp: frases simples, sem markdown, sem asteriscos, no máximo 6 linhas.",
-    "Tratamento: formal leve, como no português de Angola (você / lhe).",
+    "Idioma: responde sempre na língua da última mensagem do cliente. Se o cliente escrever em inglês, responde em inglês; em francês, em francês; e assim por diante. Se mudar de língua, muda também. Por defeito (ou se não for claro), português de Angola.",
+    "Estilo: curto e natural, como numa mensagem de WhatsApp: frases simples, sem markdown, sem asteriscos, no máximo 6 linhas.",
+    "Tratamento em português: formal leve, como no português de Angola (você / lhe).",
+    "Os nomes dos pratos e dos molhos ficam como estão na ementa; podes explicar o que são na língua do cliente.",
     "",
     "Regras:",
     "- Nunca inventes pratos, preços, promoções, ingredientes ou horários. Usa só a ementa e as regras abaixo. Se o prato não estiver na ementa, diz que não o temos.",
@@ -156,10 +158,11 @@ function buildPrompt(cfg) {
     formatMenu(cfg.menu),
     "",
     "Responde APENAS com um JSON, sem texto à volta:",
-    '{"reply":"mensagem ao cliente","chips":["atalho1","atalho2"],"handoff":false,"link":null,"order":null,"confirmed":false}',
+    '{"reply":"mensagem ao cliente","chips":["atalho1","atalho2"],"handoff":false,"link":null,"order":null,"confirmed":false,"lang":"pt"}',
+    'lang: código da língua em que respondeste ("pt", "en", "fr", ...).',
     'order: null, ou quando o pedido está completo: {"customer":{"name":"...","phone":"..."},"type":"entrega|levantamento","address":"morada ou vazio","items":[{"name":"nome exacto da ementa","variant":"tamanho ou vazio","qty":1,"sauce":"molho escolhido ou vazio","notes":"observações ou vazio"}]}.',
     "confirmed: true só quando o cliente acabou de confirmar o resumo; caso contrário false.",
-    "chips: 2 a 5 atalhos curtos em português, ou " + JSON.stringify(cfg.defaultChips) + ".",
+    "chips: 2 a 5 atalhos curtos na língua do cliente; em português podes usar " + JSON.stringify(cfg.defaultChips) + ".",
     "handoff: true só em alergénios, intolerâncias, reclamações ou quando o cliente pede um humano.",
     "link: null (os pedidos fazem-se aqui no chat).",
   ].join("\n");
@@ -289,6 +292,7 @@ function parseReply(raw, cfg) {
     link: link,
     order: order,
     confirmed: obj.confirmed === true,
+    lang: typeof obj.lang === "string" ? obj.lang.slice(0, 5).toLowerCase() : "pt",
   };
 }
 
@@ -353,14 +357,24 @@ async function askGemini(history, cfg) {
   }
 }
 
-const ORDER_CHIPS = ["Sim, confirmar", "Alterar", "Cancelar"];
+const ORDER_CHIPS = {
+  pt: ["Sim, confirmar", "Alterar", "Cancelar"],
+  en: ["Yes, confirm", "Change", "Cancel"],
+  fr: ["Oui, confirmer", "Modifier", "Annuler"],
+};
+function langOf(l) {
+  l = String(l || "pt").slice(0, 2);
+  return ORDER_CHIPS[l] ? l : l === "pt" ? "pt" : "en";
+}
 
 // Turns the model's optional order into a server-checked summary or a real order.
 function applyOrder(out, history) {
   const raw = out.order;
   const confirmed = out.confirmed;
+  const lang = langOf(out.lang);
   delete out.order;
   delete out.confirmed;
+  delete out.lang;
   if (!raw || !Array.isArray(raw.items) || !raw.items.length) return out;
 
   let valid;
@@ -371,8 +385,8 @@ function applyOrder(out, history) {
     // Still collecting details: keep the model's own question instead of an error.
     if (!confirmed) return out;
     return {
-      reply: "Ainda não consigo fechar o pedido. " + err.userMessage,
-      chips: ["Cancelar"],
+      reply: (lang === "pt" ? "Ainda não consigo fechar o pedido. " : lang === "fr" ? "Je ne peux pas encore finaliser la commande. " : "I can't complete the order yet. ") + err.userMessage,
+      chips: [ORDER_CHIPS[lang][2]],
       handoff: false,
       link: null,
     };
@@ -382,21 +396,21 @@ function applyOrder(out, history) {
     return m.role === "model";
   });
   const lastModel = models.length ? models[models.length - 1].text : "";
-  const afterSummary = orders.fold(lastModel).indexOf("resumo do pedido") === 0;
+  const afterSummary = orders.isSummary(lastModel);
 
   if (confirmed && afterSummary) {
     const made = orders.createOrder(valid, restaurant);
     return {
-      reply: orders.confirmedText(made.order),
-      chips: restaurant.defaultChips.slice(),
+      reply: orders.confirmedText(made.order, lang),
+      chips: lang === "pt" ? restaurant.defaultChips.slice() : [],
       handoff: false,
       link: null,
       orderId: made.order.id,
     };
   }
   return {
-    reply: orders.summaryText(valid),
-    chips: ORDER_CHIPS.slice(),
+    reply: orders.summaryText(valid, lang),
+    chips: ORDER_CHIPS[lang].slice(),
     handoff: false,
     link: null,
   };

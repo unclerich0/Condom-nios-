@@ -258,43 +258,79 @@ function setStatus(id, status) {
   return { order: o };
 }
 
-function describeItem(i) {
+const TEXT = {
+  pt: {
+    sauce: "molho: ", included: "já vem com ", note: "nota: ",
+    title: "Resumo do pedido:", name: "Nome: ", tel: " · Tel: ",
+    delivery: "Entrega em: ", pickup: "Levantamento no restaurante",
+    total: "Total: ", noFee: " (sem o envio, que a equipa confirma)", ask: "Confirma?",
+    done: "Pedido registado! O número é ", team: ". A equipa já o recebeu e ",
+    doneDelivery: "confirma consigo a entrega e o envio.",
+    donePickup: "avisa quando estiver pronto para levantar no Quarteirão W17.",
+  },
+  en: {
+    sauce: "sauce: ", included: "comes with ", note: "note: ",
+    title: "Order summary:", name: "Name: ", tel: " · Phone: ",
+    delivery: "Delivery to: ", pickup: "Pickup at the restaurant",
+    total: "Total: ", noFee: " (delivery fee not included, the team will confirm it)", ask: "Shall I confirm it?",
+    done: "Order placed! Your number is ", team: ". The team has it and ",
+    doneDelivery: "will confirm the delivery and fee with you.",
+    donePickup: "will let you know when it is ready for pickup at Quarteirão W17.",
+  },
+  fr: {
+    sauce: "sauce : ", included: "servi avec ", note: "note : ",
+    title: "Récapitulatif de la commande :", name: "Nom : ", tel: " · Tél : ",
+    delivery: "Livraison à : ", pickup: "À emporter au restaurant",
+    total: "Total : ", noFee: " (hors frais de livraison, confirmés par l'équipe)", ask: "Je confirme ?",
+    done: "Commande enregistrée ! Votre numéro est ", team: ". L'équipe l'a reçue et ",
+    doneDelivery: "vous confirmera la livraison et les frais.",
+    donePickup: "vous préviendra quand elle sera prête au Quarteirão W17.",
+  },
+};
+function T(lang) {
+  return TEXT[lang] || TEXT.pt;
+}
+
+function describeItem(i, t) {
   let line = i.qty + "x " + i.name;
   if (i.variant) line += " (" + i.variant + ")";
-  if (i.sauceType === "choose") line += ", molho: " + i.sauce;
-  else if (i.sauceType === "included") line += ", já vem com " + i.sauce;
-  if (i.notes) line += ", nota: " + i.notes;
+  if (i.sauceType === "choose") line += ", " + t.sauce + i.sauce;
+  else if (i.sauceType === "included") line += ", " + t.included + i.sauce;
+  if (i.notes) line += ", " + t.note + i.notes;
   return line + " — " + kz(i.unitPrice * i.qty);
 }
 
-function summaryText(v) {
-  const lines = ["Resumo do pedido:"];
+function summaryText(v, lang) {
+  const t = T(lang);
+  const lines = [t.title];
   v.items.forEach(function (i) {
-    lines.push(describeItem(i));
+    lines.push(describeItem(i, t));
   });
-  lines.push("Nome: " + v.customer.name + " · Tel: " + v.customer.phone);
-  lines.push(v.type === "entrega" ? "Entrega em: " + v.address : "Levantamento no restaurante");
-  lines.push("Total: " + kz(v.total) + (v.type === "entrega" ? " (sem o envio, que a equipa confirma)" : ""));
-  lines.push("Confirma?");
+  lines.push(t.name + v.customer.name + t.tel + v.customer.phone);
+  lines.push(v.type === "entrega" ? t.delivery + v.address : t.pickup);
+  lines.push(t.total + kz(v.total) + (v.type === "entrega" ? t.noFee : ""));
+  lines.push(t.ask);
   return lines.join("\n");
 }
 
-function confirmedText(o) {
-  return (
-    "Pedido registado! O número é " +
-    o.id +
-    ". Total: " +
-    kz(o.total) +
-    ". A equipa já o recebeu e " +
-    (o.type === "entrega"
-      ? "confirma consigo a entrega e o envio."
-      : "avisa quando estiver pronto para levantar no Quarteirão W17.")
-  );
+// True when a previous bot message is the server-written order summary, in any language.
+function isSummary(text) {
+  const f = fold(text || "");
+  return Object.keys(TEXT).some(function (k) {
+    return f.indexOf(fold(TEXT[k].title)) === 0;
+  });
+}
+
+function confirmedText(o, lang) {
+  const t = T(lang);
+  return t.done + o.id + t.team.replace(/^\. /, ". " + t.total + kz(o.total) + ". ") +
+    (o.type === "entrega" ? t.doneDelivery : t.donePickup);
 }
 
 load();
 
 module.exports = {
+  isSummary: isSummary,
   STATUSES: STATUSES,
   TYPES: TYPES,
   validateOrder: validateOrder,
