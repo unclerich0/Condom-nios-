@@ -669,7 +669,7 @@
     cart.items.forEach(function (it) { lines.push(itemLine(it)); });
     lines.push("");
     lines.push("Total: " + kz(cartTotal(cart)) + (cart.type === "entrega" ? " (sem o envio, que a equipa confirma)" : "") + ".");
-    lines.push((cart.type === "entrega" ? "Entrega em " + cart.address + "." : "Vem levantar ao restaurante.") + " Contacto: " + cart.phone + ".");
+    lines.push((cart.type === "entrega" ? "Entrega em " + cart.address + "." : "Vem levantar ao restaurante.") + (cart.phone ? " Contacto: " + cart.phone + "." : ""));
     lines.push("Está tudo certo? Posso registar o pedido?");
     return lines.join("\n");
   }
@@ -687,7 +687,6 @@
 
   function cartNextStep(cart) {
     if (!cart.name) return "name";
-    if (!cart.phone) return "phone";
     if (!cart.type) return "type";
     if (cart.type === "entrega" && !cart.address) return "address";
     return "confirm";

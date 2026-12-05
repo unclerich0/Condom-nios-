@@ -182,11 +182,11 @@ function validateOrder(raw, cfg) {
   const c = raw.customer || {};
   const cname = String(c.name || "").replace(/\s+/g, " ").trim();
   if (cname.length < 2 || cname.length > LIMITS.name) throw fail("Falta o nome do cliente.");
-  const phone = String(c.phone || "").trim();
+  // On WhatsApp the number comes with the message, so the phone is optional
+  // here: the server fills it from the sender when it has one.
+  let phone = String(c.phone || "").trim();
   const digits = phone.replace(/\D/g, "");
-  if (!/^[+\d\s()-]{7,20}$/.test(phone) || digits.length < 7 || digits.length > 15) {
-    throw fail("Falta um telefone válido.");
-  }
+  if (!/^[+\d\s()-]{7,20}$/.test(phone) || digits.length < 7 || digits.length > 15) phone = "";
   const type = fold(raw.type) === "entrega" ? "entrega" : fold(raw.type) === "levantamento" ? "levantamento" : null;
   if (!type) throw fail("Diga se é entrega ou levantamento.");
   let address = "";
@@ -209,7 +209,7 @@ function validateOrder(raw, cfg) {
 function signature(o) {
   return JSON.stringify([
     o.restaurant,
-    o.customer.phone.replace(/\D/g, ""),
+    o.customer.phone.replace(/\D/g, "") || o.customer.name.toLowerCase(),
     o.type,
     o.items.map(function (i) {
       return [i.name, i.variant || "", i.qty, i.sauce];
@@ -316,7 +316,7 @@ function summaryText(v, lang) {
     items.join("\n"),
     "",
     t.total + kz(v.total) + (v.type === "entrega" ? t.noFee : "") + ".",
-    where + " " + t.contact + v.customer.phone + ".",
+    where + (v.customer.phone ? " " + t.contact + v.customer.phone + "." : ""),
     t.ask,
   ].join("\n");
 }

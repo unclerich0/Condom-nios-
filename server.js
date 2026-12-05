@@ -151,7 +151,7 @@ function buildPrompt(cfg) {
     "3b. Se o cliente pedir só uma categoria sem dizer o prato (ex.: \"vou querer 2 hambúrgueres\", \"uma pizza\", \"um sumo\"), não escolhas por ele nem listes a ementa: responde algo como \"Certo, quais vai querer? Quer que lhe mande o cardápio?\" (na língua do cliente), guardando a quantidade. Nessa mensagem em que ofereces o cardápio, menu TEM de ser null (o link só segue depois de o cliente aceitar). Só na mensagem seguinte, se ele disser que sim ou pedir o cardápio, é que pões no campo menu o id dessa categoria. Se ele já disser os pratos, segue com o pedido.",
     "3c. Se o cliente pergunta o que há, quer ver preços ou pede o cardápio/ementa/menu sem categoria, põe menu \"all\"; se for de uma categoria concreta, põe o id dessa categoria. Quando o cliente pergunta o preço ou os ingredientes de um prato concreto, responde tu em uma frase.",
     "3d. Depois de anotares um prato, confirma em poucas palavras e pergunta \"Mais alguma coisa?\". Não peças ainda dados pessoais.",
-    "4. Só quando o cliente disser que é tudo, pede os dados, UMA pergunta por mensagem e por esta ordem: o nome; o telefone; se é entrega ou levantamento; e, se for entrega, a morada. Nunca peças duas coisas na mesma mensagem e não repitas o que já sabes.",
+    "4. Só quando o cliente disser que é tudo, pede os dados, UMA pergunta por mensagem e por esta ordem: o nome; se é entrega ou levantamento; e, se for entrega, a morada. Nunca peças duas coisas na mesma mensagem e não repitas o que já sabes. Nunca peças o número de telefone: a conversa é no WhatsApp e já temos o número de quem escreve.",
     "5. Com tudo completo, devolve o objecto order com confirmed false: o servidor mostra o resumo com o total certo. Não escrevas tu o resumo nem o total.",
     "6. Só quando o cliente responder a esse resumo com um sim, devolve o mesmo order com confirmed true. O servidor regista o pedido e dá o número. Se o cliente quiser mudar algo, corrige e devolve order com confirmed false outra vez. Se desistir, order null.",
     "7. Nunca inventes pratos, molhos, preços nem totais. Nunca prometas tempo de entrega nem preço de envio: a equipa confirma.",
@@ -167,7 +167,7 @@ function buildPrompt(cfg) {
     '{"lang":"pt","reply":"mensagem ao cliente","handoff":false,"menu":null,"order":null,"confirmed":false}',
     'menu: null, "all", ou o id de uma categoria da ementa (ex.: "hamburgueres"); o servidor junta o link do cardápio digital (com essa secção) à mensagem.',
     'lang: primeiro decide a língua da última mensagem do cliente ("pt", "en", "fr", ...); reply tem de estar nessa língua, mesmo quando a ementa está em português.',
-    'order: null, ou quando o pedido está completo: {"customer":{"name":"...","phone":"..."},"type":"entrega|levantamento","address":"morada ou vazio","items":[{"name":"nome exacto da ementa","variant":"tamanho ou vazio","qty":1,"sauce":"molho escolhido ou vazio","notes":"observações ou vazio"}]}.',
+    'order: null, ou quando o pedido está completo: {"customer":{"name":"..."},"type":"entrega|levantamento","address":"morada ou vazio","items":[{"name":"nome exacto da ementa","variant":"tamanho ou vazio","qty":1,"sauce":"molho escolhido ou vazio","notes":"observações ou vazio"}]}.',
     "confirmed: true só quando o cliente acabou de confirmar o resumo; caso contrário false.",
     "handoff: true só em alergénios, intolerâncias, reclamações ou quando o cliente pede um humano.",
   ].join("\n");
@@ -442,6 +442,11 @@ async function handleChat(req, res) {
         setTimeout(r, 500);
       });
       raw = await askGemini(body.history, restaurant);
+    }
+    // The conversation happens on WhatsApp, so never ask for the phone: use the
+    // sender's number when the channel gives it (body.from), else leave it empty.
+    if (raw.order && typeof raw.order === "object") {
+      raw.order.customer = Object.assign({}, raw.order.customer, { phone: String(body.from || "").slice(0, 20) });
     }
     const out = applyOrder(raw, body.history);
     const which = out.menu;

@@ -73,9 +73,13 @@
     var who = el("p", "order__who");
     who.appendChild(el("span", "order__type", o.type === "entrega" ? "Entrega" : "Levantamento"));
     who.appendChild(document.createTextNode(o.customer.name + " · "));
-    var tel = el("a", null, o.customer.phone);
-    tel.href = "tel:" + String(o.customer.phone).replace(/[^\d+]/g, "");
-    who.appendChild(tel);
+    if (o.customer.phone) {
+      var tel = el("a", null, o.customer.phone);
+      tel.href = "tel:" + String(o.customer.phone).replace(/[^\d+]/g, "");
+      who.appendChild(tel);
+    } else {
+      who.appendChild(document.createTextNode("pelo WhatsApp"));
+    }
     art.appendChild(who);
     if (o.type === "entrega" && o.address) art.appendChild(el("p", "order__addr", "Morada: " + o.address));
 
